@@ -2,7 +2,7 @@
 # Codemagic before running this workflow. It uploads only to TestFlight.
 workflows:
   ios-testflight:
-    name: Tugloon iOS — TestFlight
+    name: Tugloon iOS — App Store Connect
     instance_type: mac_mini_m2
     max_build_duration: 60
     integrations:
@@ -17,6 +17,10 @@ workflows:
       node: 22
       xcode: latest
     scripts:
+      - name: Set a unique iOS build number
+        script: |
+          cd ios/App
+          agvtool new-version -all "$BUILD_NUMBER"
       - name: Install JavaScript dependencies
         script: npm ci
       - name: Apply AdMob iOS compatibility patch
