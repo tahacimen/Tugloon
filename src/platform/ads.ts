@@ -25,7 +25,7 @@ const TEST_IDS = {
   rewarded: "ca-app-pub-3940256099942544/5224354917",
 };
 
-// TODO(yayın): kendi reklam birimi kimliklerini buraya koy.
+// Gerçek reklam birimi kimlikleri (AdMob konsolundan, platforma göre).
 const REAL_IDS = {
   android: {
     interstitial: "ca-app-pub-8892489378986653/9712138360",
@@ -37,8 +37,8 @@ const REAL_IDS = {
   },
 };
 
-/** Yayına çıkarken false yap. Test kimlikleri gerçek gelir üretmez. */
-const USE_TEST = true;
+/** GERÇEK reklamlar aktif. Geliştirme/test için tekrar true yapabilirsin. */
+const USE_TEST = false;
 
 class Ads {
   private readonly native = Capacitor.isNativePlatform();
