@@ -20,7 +20,9 @@ workflows:
       - name: Install JavaScript dependencies
         script: npm ci
       - name: Build web game and sync the iOS shell
-        script: npx cap sync ios
+        script: |
+          npm run build
+          npx cap sync ios
       - name: Apply the App Store provisioning profile
         script: xcode-project use-profiles
       - name: Build signed IPA
