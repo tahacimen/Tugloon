@@ -38,4 +38,6 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # Upload builds to App Store Connect. External TestFlight review is
+        # submitted manually after beta review contact information is filled.
+        submit_to_testflight: false
