@@ -3,6 +3,7 @@ dist/
 standalone/
 dist-ssr/
 assets/
+ekran.html
 *.local
 .DS_Store
 

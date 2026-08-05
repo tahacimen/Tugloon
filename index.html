@@ -41,16 +41,13 @@
               <button id="ov-badges" class="btn btn--half" type="button">Rozetler</button>
               <button id="ov-statsbtn" class="btn btn--half" type="button">İstatistik</button>
             </div>
-            <div class="row legal-actions">
-              <button id="ov-privacy" class="btn btn--half btn--ghost" type="button">Gizlilik</button>
-              <button id="ov-report-ad" class="btn btn--half btn--ghost" type="button">Reklamı bildir</button>
-            </div>
             <button id="ov-secondary" class="btn btn--ghost" type="button" hidden>Menü</button>
           </div>
           <div class="toggles">
             <button id="t-sound" class="toggle" type="button" aria-pressed="true">Ses</button>
             <button id="t-haptic" class="toggle" type="button" aria-pressed="true">Titreşim</button>
             <button id="t-lang" class="toggle toggle--lang" type="button" aria-label="Dil / Language">TR</button>
+            <button id="t-settings" class="toggle toggle--settings" type="button" aria-label="Ayarlar">⚙</button>
           </div>
         </div>
 
@@ -67,6 +64,14 @@
         <div id="view-stats" class="panel panel--wide" hidden>
           <h2 id="stats-title" class="sheet-title">İstatistikler</h2>
           <dl id="stat-list" class="stat-list"></dl>
+          <button class="btn back-btn" type="button" data-back>Geri</button>
+        </div>
+
+        <!-- İkincil tercihler ana menüyü sade tutmak için ayrı bir görünümde. -->
+        <div id="view-settings" class="panel panel--wide" hidden>
+          <h2 id="settings-title" class="sheet-title">Ayarlar</h2>
+          <p id="settings-text" class="settings-text"></p>
+          <button id="settings-privacy" class="btn btn--ghost" type="button">Gizlilik</button>
           <button class="btn back-btn" type="button" data-back>Geri</button>
         </div>
       </div>

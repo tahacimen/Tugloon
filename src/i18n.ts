@@ -34,8 +34,8 @@ interface Strings {
   sound: string;
   vibration: string;
   language: string;
+  settings: string;
   privacy: string;
-  reportAd: string;
 
   // başlıklar / durumlar
   paused: string;
@@ -100,8 +100,8 @@ const TR: Strings = {
   sound: "Ses",
   vibration: "Titreşim",
   language: "Dil",
+  settings: "Ayarlar",
   privacy: "Gizlilik",
-  reportAd: "Reklamı bildir",
 
   paused: "Duraklatıldı",
   newRecord: "Yeni rekor!",
@@ -206,8 +206,8 @@ const EN: Strings = {
   sound: "Sound",
   vibration: "Vibration",
   language: "Language",
+  settings: "Settings",
   privacy: "Privacy",
-  reportAd: "Report an ad",
 
   paused: "Paused",
   newRecord: "New record!",

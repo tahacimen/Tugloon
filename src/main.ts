@@ -53,19 +53,22 @@ const ovDaily = must<HTMLButtonElement>("ov-daily");
 const ovBadges = must<HTMLButtonElement>("ov-badges");
 const ovStatsBtn = must<HTMLButtonElement>("ov-statsbtn");
 const ovRevive = must<HTMLButtonElement>("ov-revive");
-const privacyBtn = must<HTMLButtonElement>("ov-privacy");
-const reportAdBtn = must<HTMLButtonElement>("ov-report-ad");
 const ovSecondary = must<HTMLButtonElement>("ov-secondary");
 const pauseBtn = must<HTMLButtonElement>("pause");
 const soundBtn = must<HTMLButtonElement>("t-sound");
 const hapticBtn = must<HTMLButtonElement>("t-haptic");
 const langBtn = must<HTMLButtonElement>("t-lang");
+const settingsBtn = must<HTMLButtonElement>("t-settings");
 const toast = must<HTMLDivElement>("toast");
 const badgeList = must<HTMLDivElement>("badge-list");
 const badgeCount = must<HTMLSpanElement>("badge-count");
 const badgesTitle = must<HTMLSpanElement>("badges-title");
 const balloonsTitle = must<HTMLHeadingElement>("balloons-title");
 const statsTitle = must<HTMLHeadingElement>("stats-title");
+const viewSettings = must<HTMLDivElement>("view-settings");
+const settingsTitle = must<HTMLHeadingElement>("settings-title");
+const settingsText = must<HTMLParagraphElement>("settings-text");
+const settingsPrivacyBtn = must<HTMLButtonElement>("settings-privacy");
 const skinList = must<HTMLDivElement>("skin-list");
 const statList = must<HTMLElement>("stat-list");
 
@@ -170,7 +173,7 @@ function clearToasts(): void {
 
 // -------------------------------------------------------------------- ekranlar
 
-type View = "main" | "badges" | "stats";
+type View = "main" | "badges" | "stats" | "settings";
 
 /** view-main üzerindeki geçerli ekranı dile göre yeniden boyar (dil değişince). */
 let repaint: () => void = () => {};
@@ -179,6 +182,7 @@ function showView(v: View): void {
   viewMain.hidden = v !== "main";
   viewBadges.hidden = v !== "badges";
   viewStats.hidden = v !== "stats";
+  viewSettings.hidden = v !== "settings";
 }
 
 function showMenu(): void {
@@ -189,6 +193,13 @@ function showMenu(): void {
   showView("main");
   repaint = paintMenu;
   paintMenu();
+}
+
+function showSettings(): void {
+  showView("settings");
+  settingsTitle.textContent = t().settings;
+  settingsText.textContent = `${t().sound} · ${t().vibration} · ${t().language}`;
+  settingsPrivacyBtn.textContent = t().privacy;
 }
 
 function paintMenu(): void {
@@ -367,13 +378,10 @@ function toggles(visible: boolean): void {
   soundBtn.hidden = !visible;
   hapticBtn.hidden = !visible;
   langBtn.hidden = !visible;
-  privacyBtn.hidden = !visible;
-  reportAdBtn.hidden = !visible;
+  settingsBtn.hidden = !visible;
   soundBtn.textContent = t().sound;
   hapticBtn.textContent = t().vibration;
   langBtn.textContent = getLang().toUpperCase();
-  privacyBtn.textContent = t().privacy;
-  reportAdBtn.textContent = t().reportAd;
   soundBtn.setAttribute("aria-pressed", String(state.sound));
   hapticBtn.setAttribute("aria-pressed", String(state.haptics));
 }
@@ -516,15 +524,9 @@ ovStatsBtn.addEventListener("click", () => {
   showView("stats");
 });
 
-// Store policies require that the privacy policy is reachable inside the app.
-privacyBtn.addEventListener("click", () => {
+// Gizlilik politikası ana menüyü kalabalıklaştırmadan ayarlardan erişilebilir.
+settingsPrivacyBtn.addEventListener("click", () => {
   window.open("https://tahacimen.github.io/Tugloon/privacy.html", "_blank", "noopener,noreferrer");
-});
-
-// A direct channel to report inappropriate advertising, which can then be
-// actioned through AdMob's review controls.
-reportAdBtn.addEventListener("click", () => {
-  window.location.href = "mailto:thcmn4444@gmail.com?subject=Tugloon%20ad%20report";
 });
 
 for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-back]")) {
@@ -568,6 +570,10 @@ langBtn.addEventListener("click", () => {
   save(state);
   audio.click();
   setLang(next); // dinleyicileri tetikler → applyChrome + repaint
+});
+
+settingsBtn.addEventListener("click", () => {
+  showSettings();
 });
 
 // Dil değişince: sabit etiketler, geçerli ekran ve back butonları yeniden yazılır.
