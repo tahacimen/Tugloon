@@ -1,0 +1,610 @@
+// CSS'i JS'ten import etmek zorunlu: index.html'de <link rel="stylesheet"> ile
+// vermek geliştirme modunda ÇALIŞMAZ — Vite, CSS'i HMR için JS modülüne çevirip
+// text/javascript olarak sunar, tarayıcı da onu stylesheet olarak uygulamayı
+// reddeder. Üretim build'i sorunsuz görünür, hata sadece dev'de ortaya çıkar.
+import "./style.css";
+
+import { createInput } from "./core/input";
+import { createLoop } from "./core/loop";
+import {
+  BADGES,
+  type BadgeDef,
+  type BadgeGroup,
+  type RunTrack,
+  evaluateBadges,
+} from "./game/badges";
+import { dailySeed, dayKey, randomSeed } from "./game/daily";
+import type { Score } from "./game/scoring";
+import { SKINS, isUnlocked, skinById } from "./game/skins";
+import { T, WORLD_W } from "./game/tuning";
+import { World } from "./game/world";
+import type { DeathCause, Mode } from "./game/world";
+import {
+  type Lang,
+  badgeHint,
+  badgeName,
+  bandName,
+  formatDay,
+  getLang,
+  onLangChange,
+  setLang,
+  skinName,
+  t,
+} from "./i18n";
+import { ads } from "./platform/ads";
+import { Audio } from "./platform/audio";
+import { Haptics } from "./platform/haptics";
+import { load, save } from "./platform/storage";
+import { bandIndex } from "./render/bands";
+
+const canvas = must<HTMLCanvasElement>("stage");
+const g = canvas.getContext("2d", { alpha: false });
+if (!g) throw new Error("Canvas 2D bağlamı alınamadı.");
+
+const overlay = must<HTMLDivElement>("overlay");
+const viewMain = must<HTMLDivElement>("view-main");
+const viewBadges = must<HTMLDivElement>("view-badges");
+const viewStats = must<HTMLDivElement>("view-stats");
+const ovTitle = must<HTMLHeadingElement>("ov-title");
+const ovText = must<HTMLParagraphElement>("ov-text");
+const ovStats = must<HTMLElement>("ov-stats");
+const ovPrimary = must<HTMLButtonElement>("ov-primary");
+const ovDaily = must<HTMLButtonElement>("ov-daily");
+const ovBadges = must<HTMLButtonElement>("ov-badges");
+const ovStatsBtn = must<HTMLButtonElement>("ov-statsbtn");
+const ovRevive = must<HTMLButtonElement>("ov-revive");
+const ovSecondary = must<HTMLButtonElement>("ov-secondary");
+const pauseBtn = must<HTMLButtonElement>("pause");
+const soundBtn = must<HTMLButtonElement>("t-sound");
+const hapticBtn = must<HTMLButtonElement>("t-haptic");
+const langBtn = must<HTMLButtonElement>("t-lang");
+const toast = must<HTMLDivElement>("toast");
+const badgeList = must<HTMLDivElement>("badge-list");
+const badgeCount = must<HTMLSpanElement>("badge-count");
+const badgesTitle = must<HTMLSpanElement>("badges-title");
+const balloonsTitle = must<HTMLHeadingElement>("balloons-title");
+const statsTitle = must<HTMLHeadingElement>("stats-title");
+const skinList = must<HTMLDivElement>("skin-list");
+const statList = must<HTMLElement>("stat-list");
+
+const state = load();
+const unlocked = new Set(state.badges);
+
+setLang(state.lang);
+
+const audio = new Audio();
+const haptics = new Haptics();
+audio.setEnabled(state.sound);
+haptics.setEnabled(state.haptics);
+
+const input = createInput(canvas);
+
+// Reklamları native'de başlat (web/standalone'da sessizce no-op). GDPR onayı
+// eklenti tarafından içeride istenir.
+void ads.init();
+
+// Koşu istatistikleri ölüm ANINDA değil, koşu KESİNLEŞİNCE (tekrar dene / menü)
+// yazılır. Aksi halde "devam et" ile süren tek bir oyun birden çok kez sayılırdı.
+let runCommitted = false;
+let gamesSinceInterstitial = 0;
+let lastInterstitialAt = 0;
+
+// Açık tip şart: getBest kapanışı world'ü kendi başlatıcısı içinde okuyor.
+const world: World = new World(
+  input,
+  audio,
+  haptics,
+  { onDeath: showGameOver, onBadges: unlockBadges },
+  (): number => (world.mode === "daily" ? state.dailyBest : state.best),
+  () => state.stats,
+  () => unlocked,
+);
+world.skin = skinById(state.skin);
+
+/** Cihaz pikseli / dünya birimi. Render dönüşümü mutlak olduğu için DPR bunun içindedir. */
+let scale = 0;
+let lastW = 0;
+let lastH = 0;
+
+/**
+ * Canvas boyutunu her karede CSS boyutuyla karşılaştırır, değiştiyse günceller.
+ *
+ * ResizeObserver veya tek seferlik boot çağrısı yeterli değil: ikisi de düzenin
+ * ne zaman ölçüldüğüne bağlı ve gizli/arka plandaki sekmede teslim edilmiyor —
+ * bu durumda canvas varsayılan 300×150'de takılı kalıyor. Karede yapılan
+ * karşılaştırma hiçbir zamanlamaya bağlı değil ve boyut değişmediğinde bedava.
+ */
+function syncSize(): void {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (w === lastW && h === lastH) return;
+  if (w === 0 || h === 0) return;
+
+  lastW = w;
+  lastH = h;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, T.DPR_MAX);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  scale = canvas.width / WORLD_W;
+
+  // Genişlik her zaman 1080 DB; yükseklik cihaz oranına göre uzar.
+  world.resize(WORLD_W * (h / w));
+}
+
+const loop = createLoop(
+  (dt) => world.step(dt),
+  (alpha, now) => {
+    syncSize();
+    if (scale > 0) world.render(g!, alpha, now, scale);
+  },
+);
+
+// ------------------------------------------------------------------ rozetler
+
+/**
+ * Rozet açılışı akışı bölmez: ekranın üstünde 2 saniyelik bir şerit kayar,
+ * oyun akmaya devam eder. 25–60 saniyelik bir oturumda oyunu durdurmak pahalıdır.
+ */
+function unlockBadges(fresh: BadgeDef[]): void {
+  for (const def of fresh) {
+    unlocked.add(def.id);
+
+    const item = document.createElement("div");
+    item.className = "toast__item";
+    item.innerHTML = `${escapeHtml(badgeName(def.id))} <span>${escapeHtml(t().badgeToast)}</span>`;
+    toast.append(item);
+    window.setTimeout(() => item.remove(), 2700);
+  }
+
+  state.badges = [...unlocked];
+  save(state);
+  haptics.fire("medium");
+}
+
+function clearToasts(): void {
+  toast.replaceChildren();
+}
+
+// -------------------------------------------------------------------- ekranlar
+
+type View = "main" | "badges" | "stats";
+
+/** view-main üzerindeki geçerli ekranı dile göre yeniden boyar (dil değişince). */
+let repaint: () => void = () => {};
+
+function showView(v: View): void {
+  viewMain.hidden = v !== "main";
+  viewBadges.hidden = v !== "badges";
+  viewStats.hidden = v !== "stats";
+}
+
+function showMenu(): void {
+  world.enterMenu();
+  clearToasts();
+  overlay.hidden = false;
+  pauseBtn.hidden = true;
+  showView("main");
+  repaint = paintMenu;
+  paintMenu();
+}
+
+function paintMenu(): void {
+  ovTitle.textContent = "Tugloon";
+  ovText.textContent = state.onboarded ? t().taglineReturn : t().taglineFirst;
+
+  ovStats.hidden = state.best === 0;
+  if (state.best > 0) {
+    ovStats.innerHTML =
+      statCell(t().record, state.best, true) +
+      statCell(t().bestCombo, state.bestCombo) +
+      statCell(t().badge, `${unlocked.size}/${BADGES.length}`);
+  }
+
+  ovPrimary.textContent = t().play;
+  ovRevive.hidden = true;
+  ovDaily.hidden = false;
+  ovDaily.textContent = dailyLabel();
+  ovBadges.hidden = false;
+  ovBadges.textContent = t().badges;
+  ovStatsBtn.hidden = false;
+  ovStatsBtn.textContent = t().stats;
+  ovSecondary.hidden = true;
+  toggles(true);
+}
+
+function dailyLabel(): string {
+  const today = dayKey();
+  return state.dailyDay === today && state.dailyBest > 0
+    ? `${t().daily} · ${state.dailyBest}`
+    : t().daily;
+}
+
+function startRun(mode: Mode): void {
+  audio.unlock();
+  audio.resume();
+  clearToasts();
+  runCommitted = false;
+
+  const today = dayKey();
+  if (mode === "daily" && state.dailyDay !== today) {
+    state.dailyDay = today;
+    state.dailyBest = 0;
+    save(state);
+  }
+
+  world.start({
+    tutorial: !state.onboarded,
+    mode,
+    seed: mode === "daily" ? dailySeed(today) : randomSeed(),
+  });
+
+  overlay.hidden = true;
+  pauseBtn.hidden = false;
+  toggles(false);
+  canvas.focus();
+}
+
+/**
+ * Koşuyu kesinleştirir: istatistik/rekor yazar, kümülatif rozetleri değerlendirir.
+ * Koşu başına EN FAZLA bir kez çalışır — "devam et" ile süren oyun tek sayılır.
+ * Oyuncu ölümden sonra tekrar/menü seçtiğinde ya da uygulama kapandığında çağrılır.
+ */
+function commitRun(): void {
+  if (runCommitted) return;
+  runCommitted = true;
+
+  const score = world.score;
+  const run = world.run;
+  const daily = world.mode === "daily";
+
+  state.stats.games++;
+  state.stats.totalBarriers += run.passed;
+  state.stats.totalPerfects += run.perfects;
+  state.stats.longestCombo = Math.max(state.stats.longestCombo, run.bestCombo);
+  state.stats.bestBand = Math.max(state.stats.bestBand, bandIndex(run.passed));
+
+  if (daily) {
+    state.dailyBest = Math.max(state.dailyBest, score.points);
+  } else {
+    state.best = Math.max(state.best, score.points);
+  }
+  state.bestCombo = Math.max(state.bestCombo, score.bestCombo);
+  if (!state.onboarded) state.onboarded = true;
+  save(state);
+
+  // Kümülatif rozetler (100 oyun, 1000 bariyer) ancak sayaçlar artınca tetiklenir.
+  const fresh = evaluateBadges(run, state.stats, unlocked);
+  if (fresh.length > 0) unlockBadges(fresh);
+
+  gamesSinceInterstitial++;
+}
+
+/** Geçiş reklamını yalnızca gating koşulları sağlanırsa gösterir. */
+async function maybeShowInterstitial(): Promise<void> {
+  if (!ads.available) return;
+  if (state.stats.games < T.ADS_MIN_GAMES) return;
+  if (gamesSinceInterstitial < T.ADS_INTERSTITIAL_EVERY) return;
+  const now = Date.now();
+  if (now - lastInterstitialAt < T.ADS_MIN_INTERVAL_MS) return;
+
+  lastInterstitialAt = now;
+  gamesSinceInterstitial = 0;
+  await ads.showInterstitial();
+}
+
+function showGameOver(cause: DeathCause, score: Score, _run: RunTrack, isRecord: boolean): void {
+  const daily = world.mode === "daily";
+  pauseBtn.hidden = true;
+
+  // Çizim ayrı: istatistik yazımı artık commitRun'da (tekrar/menü kararında).
+  const paint = (): void => {
+    overlay.hidden = false;
+    showView("main");
+    clearToasts();
+
+    ovTitle.textContent = isRecord ? t().newRecord : t().gameOver;
+    ovText.textContent = daily
+      ? `${t().daily} · ${formatDay(state.dailyDay)}`
+      : cause === "wall"
+        ? t().hitWall
+        : t().hitBarrier;
+
+    ovStats.hidden = false;
+    ovStats.innerHTML =
+      statCell(t().score, score.points, isRecord) +
+      statCell(daily ? t().today : t().record, daily ? state.dailyBest : state.best) +
+      statCell(t().combo, score.bestCombo);
+
+    // Ödüllü "devam et": yalnızca skor değerse ve reklam hazırsa önerilir.
+    ovRevive.hidden = !(world.canRevive && ads.available);
+    ovRevive.textContent = t().reviveButton;
+
+    ovPrimary.textContent = t().retry;
+    ovDaily.hidden = true;
+    ovBadges.hidden = true;
+    ovStatsBtn.hidden = true;
+    ovSecondary.hidden = false;
+    ovSecondary.textContent = t().menu;
+    toggles(true);
+  };
+
+  repaint = paint;
+  // 0.8 s sonuç animasyonu, sonra tek dokunuşla tekrar (GDD §9).
+  window.setTimeout(paint, 800);
+}
+
+function showPause(): void {
+  world.pause();
+  overlay.hidden = false;
+  showView("main");
+  pauseBtn.hidden = true;
+  repaint = paintPause;
+  paintPause();
+}
+
+function paintPause(): void {
+  ovTitle.textContent = t().paused;
+  ovText.textContent = "";
+  ovStats.hidden = true;
+  ovPrimary.textContent = t().resume;
+  ovRevive.hidden = true;
+  ovDaily.hidden = true;
+  ovBadges.hidden = true;
+  ovStatsBtn.hidden = true;
+  ovSecondary.hidden = false;
+  ovSecondary.textContent = t().menu;
+  toggles(true);
+}
+
+function statCell(label: string, value: number | string, record = false): string {
+  return `<div><dt>${escapeHtml(label)}</dt><dd${record ? ' class="is-record"' : ""}>${escapeHtml(String(value))}</dd></div>`;
+}
+
+function toggles(visible: boolean): void {
+  soundBtn.hidden = !visible;
+  hapticBtn.hidden = !visible;
+  langBtn.hidden = !visible;
+  soundBtn.textContent = t().sound;
+  hapticBtn.textContent = t().vibration;
+  langBtn.textContent = getLang().toUpperCase();
+  soundBtn.setAttribute("aria-pressed", String(state.sound));
+  hapticBtn.setAttribute("aria-pressed", String(state.haptics));
+}
+
+// ------------------------------------------------------------- alt ekranlar
+
+function renderBadges(): void {
+  badgesTitle.textContent = t().badges;
+  balloonsTitle.textContent = t().balloons;
+  badgeCount.textContent = `${unlocked.size}/${BADGES.length}`;
+  badgeList.replaceChildren();
+
+  const groups: BadgeGroup[] = ["irtifa", "ustalik", "cesaret", "yolculuk"];
+  for (const group of groups) {
+    const label = document.createElement("p");
+    label.className = "group-label";
+    label.textContent = t().groups[group];
+    badgeList.append(label);
+
+    for (const def of BADGES.filter((b) => b.group === group)) {
+      const has = unlocked.has(def.id);
+      const row = document.createElement("div");
+      row.className = `badge-row ${has ? "is-unlocked" : "is-locked"}`;
+      row.innerHTML =
+        `<div class="badge-row__mark">${has ? "✓" : "·"}</div>` +
+        `<div class="badge-row__name">${escapeHtml(badgeName(def.id))}</div>` +
+        `<div class="badge-row__hint">${escapeHtml(badgeHint(def.id))}</div>`;
+      badgeList.append(row);
+    }
+  }
+
+  renderSkins();
+}
+
+function renderSkins(): void {
+  skinList.replaceChildren();
+
+  for (const skin of SKINS) {
+    const open = isUnlocked(skin, unlocked.size);
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = "skin-cell";
+    cell.disabled = !open;
+    cell.setAttribute("aria-pressed", String(state.skin === skin.id));
+    cell.innerHTML =
+      `<span class="skin-cell__ball" style="background:radial-gradient(circle at 34% 30%, ${skin.inner}, ${skin.mid} 45%, ${skin.outer})"></span>` +
+      `<span class="skin-cell__name">${escapeHtml(skinName(skin.id))}</span>` +
+      `<span class="skin-cell__req">${open ? t().open : t().needBadges(skin.need)}</span>`;
+
+    cell.addEventListener("click", () => {
+      if (!open) return;
+      state.skin = skin.id;
+      world.skin = skin;
+      save(state);
+      audio.click();
+      renderSkins();
+    });
+
+    skinList.append(cell);
+  }
+}
+
+function renderStats(): void {
+  statsTitle.textContent = t().statistics;
+  const s = state.stats;
+  const rate = s.totalBarriers > 0 ? Math.round((s.totalPerfects / s.totalBarriers) * 100) : 0;
+
+  const rows: Array<[string, number | string]> = [
+    [t().totalGames, s.games],
+    [t().totalBarriers, s.totalBarriers],
+    [t().recordScore, state.best],
+    [t().longestCombo, s.longestCombo],
+    [t().perfectRate, t().percent(rate)],
+    [t().highestSky, bandName(s.bestBand)],
+    [t().badge, `${unlocked.size}/${BADGES.length}`],
+  ];
+
+  statList.innerHTML = rows
+    .map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd></div>`)
+    .join("");
+}
+
+// -------------------------------------------------------------------- olaylar
+
+ovPrimary.addEventListener("click", () => {
+  audio.unlock();
+  audio.click();
+  if (world.phase === "paused") {
+    overlay.hidden = true;
+    pauseBtn.hidden = false;
+    world.resume();
+    loop.resync();
+    canvas.focus();
+    return;
+  }
+
+  const wasDead = world.phase === "dead";
+  const mode = wasDead ? world.mode : "endless";
+  if (wasDead) commitRun();
+
+  // Geçiş reklamı (gösterilecekse) tekrar başlamadan önce; genelde no-op ve anlık.
+  void (async () => {
+    if (wasDead) await maybeShowInterstitial();
+    startRun(mode);
+  })();
+});
+
+ovRevive.addEventListener("click", () => {
+  audio.unlock();
+  audio.click();
+  ovRevive.disabled = true;
+  void (async () => {
+    const rewarded = await ads.showRewarded();
+    ovRevive.disabled = false;
+    if (!rewarded) return; // reklam izlenmedi/atlandı → oyun sonu ekranında kal
+    overlay.hidden = true;
+    pauseBtn.hidden = false;
+    toggles(false);
+    world.revive();
+    loop.resync();
+    canvas.focus();
+  })();
+});
+
+ovDaily.addEventListener("click", () => {
+  audio.unlock();
+  audio.click();
+  startRun("daily");
+});
+
+ovBadges.addEventListener("click", () => {
+  audio.click();
+  renderBadges();
+  showView("badges");
+});
+
+ovStatsBtn.addEventListener("click", () => {
+  audio.click();
+  renderStats();
+  showView("stats");
+});
+
+for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-back]")) {
+  btn.addEventListener("click", () => {
+    audio.click();
+    showView("main");
+  });
+}
+
+ovSecondary.addEventListener("click", () => {
+  audio.click();
+  // Oyun sonundan menüye dönerken koşuyu kesinleştir (tekrar seçilmediyse).
+  if (world.phase === "dead") commitRun();
+  showMenu();
+});
+
+pauseBtn.addEventListener("click", () => {
+  audio.click();
+  showPause();
+});
+
+soundBtn.addEventListener("click", () => {
+  state.sound = !state.sound;
+  audio.setEnabled(state.sound);
+  save(state);
+  toggles(true);
+  if (state.sound) audio.click();
+});
+
+hapticBtn.addEventListener("click", () => {
+  state.haptics = !state.haptics;
+  haptics.setEnabled(state.haptics);
+  save(state);
+  toggles(true);
+  haptics.fire("selection");
+});
+
+langBtn.addEventListener("click", () => {
+  const next: Lang = getLang() === "tr" ? "en" : "tr";
+  state.lang = next;
+  save(state);
+  audio.click();
+  setLang(next); // dinleyicileri tetikler → applyChrome + repaint
+});
+
+// Dil değişince: sabit etiketler, geçerli ekran ve back butonları yeniden yazılır.
+onLangChange(() => {
+  document.documentElement.lang = getLang();
+  applyChrome();
+  repaint();
+});
+
+/** Ekrandan bağımsız sabit metinler (back butonları, geri butonu vb.). */
+function applyChrome(): void {
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-back]")) {
+    btn.textContent = t().back;
+  }
+  pauseBtn.setAttribute("aria-label", t().paused);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (world.phase === "play" || world.phase === "tutorial") showPause();
+    else audio.suspend();
+    // Oyun sonu ekranındayken uygulama kapanırsa koşu istatistiği kaybolmasın.
+    if (world.phase === "dead") commitRun();
+  }
+  loop.resync();
+});
+
+// ---------------------------------------------------------------- önyükleme
+//
+// Boyutlandırma render döngüsünde yapılıyor (syncSize) — burada ayrıca
+// resize/orientationchange dinlemeye gerek yok.
+
+document.documentElement.lang = getLang();
+applyChrome();
+showMenu();
+
+// İlk kareyi senkron çiz. requestAnimationFrame arka plandaki bir sekmede hiç
+// tetiklenmez; bu olmadan oyun sekmeye geçilene kadar siyah bir dikdörtgen
+// olarak duruyor. Düzen henüz ölçülmemişse scale 0 kalır ve döngü devralır.
+syncSize();
+if (scale > 0) world.render(g, 0, performance.now(), scale);
+
+loop.start();
+
+function must<E extends HTMLElement>(id: string): E {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`#${id} bulunamadı`);
+  return el as E;
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
+  );
+}

@@ -1,0 +1,19 @@
+ext {
+    // AdMob (Google Mobile Ads SDK) minSdk 23 ister. %99+ cihaz kapsar.
+    minSdkVersion = 23
+    // Google Play yeni uygulamalarda targetSdk 35 şart koşuyor.
+    // compileSdk 35 için AGP >= 8.6 gerekir (build.gradle'da 8.7.2).
+    compileSdkVersion = 35
+    targetSdkVersion = 35
+    androidxActivityVersion = '1.8.0'
+    androidxAppCompatVersion = '1.6.1'
+    androidxCoordinatorLayoutVersion = '1.2.0'
+    androidxCoreVersion = '1.12.0'
+    androidxFragmentVersion = '1.6.2'
+    coreSplashScreenVersion = '1.0.1'
+    androidxWebkitVersion = '1.9.0'
+    junitVersion = '4.13.2'
+    androidxJunitVersion = '1.1.5'
+    androidxEspressoCoreVersion = '3.5.1'
+    cordovaAndroidVersion = '10.1.1'
+}

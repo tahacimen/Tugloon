@@ -1,0 +1,135 @@
+import type { Rng } from "../core/rng";
+import { T, WORLD_W, gapWidth, scrollSpeed } from "./tuning";
+
+/** Yatay bulut şeridi. Gap dışındaki her yer katıdır. */
+export interface Barrier {
+  /** Şeridin üst kenarının dünya Y'si (DB). */
+  y: number;
+  /** Boşluk merkezinin X'i (DB). */
+  gapCenter: number;
+  /** Boşluk genişliği (DB). */
+  gapWidth: number;
+  /** Skoru sayıldı mı? */
+  scored: boolean;
+  /** Havuzda boşta mı? */
+  active: boolean;
+}
+
+/**
+ * Bariyer üreteci — havuzlanmış, çözülebilirlik garantili.
+ *
+ * Oyun döngüsünde tahsis yapılmaz: diziler bir kez ayrılır, nesneler yeniden
+ * kullanılır (GDD §10).
+ */
+export class BarrierField {
+  /** Aktif bariyerler, en alttakinden en üsttekine sıralı. */
+  readonly list: Barrier[] = [];
+
+  private pool: Barrier[] = [];
+  private lastDir = 0;
+  private dirRun = 0;
+
+  constructor(private rng: Rng) {}
+
+  reset(worldH: number): void {
+    for (const b of this.list) {
+      b.active = false;
+      this.pool.push(b);
+    }
+    this.list.length = 0;
+    this.lastDir = 0;
+    this.dirRun = 0;
+
+    // İlk bariyer, GRACE süresi kadar yukarıdan girsin (GDD §5.5).
+    const firstY = -scrollSpeed(0) * T.GRACE;
+    const visible = Math.ceil(worldH / T.SPACING) + 2;
+    for (let i = 0; i < visible; i++) {
+      this.spawn(firstY - i * T.SPACING, 0);
+    }
+  }
+
+  /**
+   * Dünyayı dt kadar aşağı kaydırır.
+   * @returns Bu adımda balon hizasını geçen bariyer (varsa) — skorlama için.
+   */
+  advance(dt: number, passed: number, balloonY: number, worldH: number): Barrier | null {
+    const speed = scrollSpeed(passed);
+    let crossed: Barrier | null = null;
+
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const b = this.list[i]!;
+      b.y += speed * dt;
+
+      // Skor anı = şeridin MERKEZİ balon hizasını geçtiğinde (GDD §6).
+      // Üst kenar kullanılırsa çarpışma penceresi hâlâ açıktır ve
+      // "puan aldı, hemen öldü" durumu oluşur.
+      if (!b.scored && b.y + T.THICKNESS / 2 > balloonY) {
+        b.scored = true;
+        crossed = b;
+      }
+
+      if (b.y > worldH + T.THICKNESS * 4) {
+        b.active = false;
+        this.pool.push(b);
+        this.list.splice(i, 1);
+      }
+    }
+
+    // En üstteki bariyer yeterince alçaldıysa yenisini üret.
+    const top = this.list.length > 0 ? this.list[this.list.length - 1]!.y : 0;
+    if (top > -T.SPACING) {
+      this.spawn(top - T.SPACING, passed);
+    }
+
+    return crossed;
+  }
+
+  /**
+   * Yeni bariyer üretir.
+   *
+   * Çözülebilirlik kısıtı (GDD §5.3): ardışık gap merkezleri arası mesafe,
+   * sonraki bariyere kalan sürede sarkacın kat edebileceği mesafeyle sınırlıdır.
+   * Kısıt olmadan üretilen diziler fiziksel olarak geçilemez olabilir.
+   */
+  private spawn(y: number, passed: number): void {
+    const gw = gapWidth(passed);
+    const lo = gw / 2 + T.EDGE_MARGIN;
+    const hi = WORLD_W - gw / 2 - T.EDGE_MARGIN;
+
+    const prev = this.list.length > 0 ? this.list[this.list.length - 1]!.gapCenter : WORLD_W / 2;
+
+    const timeToNext = T.SPACING / scrollSpeed(passed);
+    const maxDelta = T.REACH_FACTOR * timeToNext * T.V_MAX;
+
+    let center = this.rng.range(
+      Math.max(lo, prev - maxDelta),
+      Math.min(hi, prev + maxDelta),
+    );
+
+    // Aynı yönde çok uzun seri, oyuncuyu duvara sıkıştırır.
+    const dir = center > prev ? 1 : -1;
+    if (dir === this.lastDir) {
+      this.dirRun++;
+    } else {
+      this.lastDir = dir;
+      this.dirRun = 1;
+    }
+    if (this.dirRun > T.MAX_SAME_DIR) {
+      center = clamp(prev - dir * this.rng.range(60, maxDelta * 0.6), lo, hi);
+      this.lastDir = -dir;
+      this.dirRun = 1;
+    }
+
+    const b = this.pool.pop() ?? { y: 0, gapCenter: 0, gapWidth: 0, scored: false, active: false };
+    b.y = y;
+    b.gapCenter = clamp(center, lo, hi);
+    b.gapWidth = gw;
+    b.scored = false;
+    b.active = true;
+    this.list.push(b);
+  }
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}

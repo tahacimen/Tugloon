@@ -1,0 +1,77 @@
+/**
+ * Balon görünümleri. Hepsi prosedürel gradyan — tek bir görsel dosyası yok,
+ * paket boyutu değişmez.
+ *
+ * Açılış rozet sayısına bağlı: dükkân, para birimi, enerji yok. Rozet zaten
+ * bir başarı ölçüsü; üstüne ekonomi kurmak katman ekler, derinlik eklemez.
+ */
+export interface Skin {
+  id: string;
+  /** Açılması için gereken rozet sayısı. Görünen ad i18n'de (`skinName`, kimliğe göre). */
+  need: number;
+  /** Radyal gradyan durakları: iç, orta, dış. */
+  inner: string;
+  mid: string;
+  outer: string;
+  /** Düğüm ve spekülar nokta. */
+  knot: string;
+  gloss: string;
+}
+
+export const SKINS: readonly Skin[] = [
+  {
+    id: "mercan",
+    need: 0,
+    inner: "#FF8FA3",
+    mid: "#FF5A76",
+    outer: "#D8304F",
+    knot: "#D8304F",
+    gloss: "rgba(255,209,218,.78)",
+  },
+  {
+    id: "deniz",
+    need: 4,
+    inner: "#7FF0DC",
+    mid: "#2ED9C3",
+    outer: "#12897C",
+    knot: "#12897C",
+    gloss: "rgba(210,255,248,.78)",
+  },
+  {
+    id: "lavanta",
+    need: 8,
+    inner: "#D3B8FF",
+    mid: "#A67CE8",
+    outer: "#6A3FB0",
+    knot: "#6A3FB0",
+    gloss: "rgba(240,228,255,.78)",
+  },
+  {
+    id: "altin",
+    need: 12,
+    inner: "#FFF0B8",
+    mid: "#FFC93C",
+    outer: "#B67F05",
+    knot: "#B67F05",
+    gloss: "rgba(255,250,220,.85)",
+  },
+  {
+    id: "aurora",
+    need: 16,
+    inner: "#BFF3D8",
+    mid: "#4FD1A5",
+    outer: "#6B7BE0",
+    knot: "#5A4BB8",
+    gloss: "rgba(235,255,246,.8)",
+  },
+];
+
+export const DEFAULT_SKIN = SKINS[0]!;
+
+export function skinById(id: string): Skin {
+  return SKINS.find((s) => s.id === id) ?? DEFAULT_SKIN;
+}
+
+export function isUnlocked(skin: Skin, badgeCount: number): boolean {
+  return badgeCount >= skin.need;
+}

@@ -1,0 +1,22 @@
+node_modules/
+dist/
+standalone/
+dist-ssr/
+assets/
+*.local
+.DS_Store
+
+# Capacitor — native proje sürüm kontrolünde tutulur, ama üretilenler tutulmaz.
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/
+android/local.properties
+android/.idea/
+ios/
+.env
+
+# İmza sırları ve anahtarlar — ASLA sürüm kontrolüne girmez.
+android/keystore.properties
+*.jks
+*.keystore

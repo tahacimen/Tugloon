@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#5FC9F0" />
+    <title>Tugloon</title>
+    <!-- Stil main.ts'ten import edilir; buradan <link> ile vermek dev modunda çalışmaz. -->
+  </head>
+  <body>
+    <div id="app">
+      <!-- Oyun dikey tasarlandı. #frame telefon oranını korur: mobilde tam ekran,
+           geniş ekranda ortalanmış dikey alan. Tüm arayüz buna göre konumlanır. -->
+      <div id="frame">
+      <canvas id="stage" tabindex="0" aria-label="Tugloon oyun alanı"></canvas>
+
+      <button id="pause" class="icon-btn" type="button" aria-label="Duraklat" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="7" y="5" width="3.6" height="14" rx="1.4" />
+          <rect x="13.4" y="5" width="3.6" height="14" rx="1.4" />
+        </svg>
+      </button>
+
+      <!-- Rozet şeridi: oyunu durdurmaz, sadece kayar. -->
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+      <div id="overlay" class="overlay" hidden>
+        <!-- ana / duraklat / oyun sonu -->
+        <div id="view-main" class="panel">
+          <h1 id="ov-title">Tugloon</h1>
+          <p id="ov-text"></p>
+          <dl id="ov-stats" class="stats" hidden></dl>
+          <div class="actions">
+            <button id="ov-revive" class="btn btn--revive" type="button" hidden>Reklam izle, devam et</button>
+            <button id="ov-primary" class="btn btn--primary" type="button">Oyna</button>
+            <button id="ov-daily" class="btn" type="button">Günün Koşusu</button>
+            <div class="row">
+              <button id="ov-badges" class="btn btn--half" type="button">Rozetler</button>
+              <button id="ov-statsbtn" class="btn btn--half" type="button">İstatistik</button>
+            </div>
+            <button id="ov-secondary" class="btn btn--ghost" type="button" hidden>Menü</button>
+          </div>
+          <div class="toggles">
+            <button id="t-sound" class="toggle" type="button" aria-pressed="true">Ses</button>
+            <button id="t-haptic" class="toggle" type="button" aria-pressed="true">Titreşim</button>
+            <button id="t-lang" class="toggle toggle--lang" type="button" aria-label="Dil / Language">TR</button>
+          </div>
+        </div>
+
+        <!-- rozetler + balonlar -->
+        <div id="view-badges" class="panel panel--wide" hidden>
+          <h2 class="sheet-title"><span id="badges-title">Rozetler</span> <span id="badge-count" class="tally"></span></h2>
+          <div id="badge-list" class="badge-list"></div>
+          <h2 id="balloons-title" class="sheet-title">Balonlar</h2>
+          <div id="skin-list" class="skin-list"></div>
+          <button class="btn back-btn" type="button" data-back>Geri</button>
+        </div>
+
+        <!-- istatistikler -->
+        <div id="view-stats" class="panel panel--wide" hidden>
+          <h2 id="stats-title" class="sheet-title">İstatistikler</h2>
+          <dl id="stat-list" class="stat-list"></dl>
+          <button class="btn back-btn" type="button" data-back>Geri</button>
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
