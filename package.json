@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "node tests/run.mjs",
+    "patch:admob-ios": "node scripts/patch-admob-ios.mjs",
     "probe": "node tests/run.mjs probe",
     "tekdosya": "node tools/tekdosya.mjs",
     "ikonlar": "node tools/ikonlar.mjs && capacitor-assets generate --android",
