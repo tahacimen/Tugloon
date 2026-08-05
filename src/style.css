@@ -133,6 +133,12 @@ body {
   text-align: center;
 }
 
+/* HTML'in hidden niteliği panelin flex kuralına rağmen kesin olarak gizlemeli.
+   Aksi halde Rozetler ve İstatistikler görünümünün altında ana menü kalır. */
+.panel[hidden] {
+  display: none;
+}
+
 .panel h1 {
   margin: 0;
   font-size: clamp(2.2rem, 12vw, 3.2rem);
