@@ -53,6 +53,8 @@ const ovDaily = must<HTMLButtonElement>("ov-daily");
 const ovBadges = must<HTMLButtonElement>("ov-badges");
 const ovStatsBtn = must<HTMLButtonElement>("ov-statsbtn");
 const ovRevive = must<HTMLButtonElement>("ov-revive");
+const privacyBtn = must<HTMLButtonElement>("ov-privacy");
+const reportAdBtn = must<HTMLButtonElement>("ov-report-ad");
 const ovSecondary = must<HTMLButtonElement>("ov-secondary");
 const pauseBtn = must<HTMLButtonElement>("pause");
 const soundBtn = must<HTMLButtonElement>("t-sound");
@@ -365,9 +367,13 @@ function toggles(visible: boolean): void {
   soundBtn.hidden = !visible;
   hapticBtn.hidden = !visible;
   langBtn.hidden = !visible;
+  privacyBtn.hidden = !visible;
+  reportAdBtn.hidden = !visible;
   soundBtn.textContent = t().sound;
   hapticBtn.textContent = t().vibration;
   langBtn.textContent = getLang().toUpperCase();
+  privacyBtn.textContent = t().privacy;
+  reportAdBtn.textContent = t().reportAd;
   soundBtn.setAttribute("aria-pressed", String(state.sound));
   hapticBtn.setAttribute("aria-pressed", String(state.haptics));
 }
@@ -508,6 +514,17 @@ ovStatsBtn.addEventListener("click", () => {
   audio.click();
   renderStats();
   showView("stats");
+});
+
+// Store policies require that the privacy policy is reachable inside the app.
+privacyBtn.addEventListener("click", () => {
+  window.open("https://tahacimen.github.io/Tugloon/privacy.html", "_blank", "noopener,noreferrer");
+});
+
+// A direct channel to report inappropriate advertising, which can then be
+// actioned through AdMob's review controls.
+reportAdBtn.addEventListener("click", () => {
+  window.location.href = "mailto:thcmn4444@gmail.com?subject=Tugloon%20ad%20report";
 });
 
 for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-back]")) {

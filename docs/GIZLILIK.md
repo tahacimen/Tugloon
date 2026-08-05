@@ -55,9 +55,10 @@ Bu bilgiler cihazdan çıkmaz. Uygulamayı kaldırdığında birlikte silinir.
 Tek üçüncü taraf **Google AdMob**'dur (reklamlar). Başka analiz aracı, çökme
 raporlama veya sosyal medya SDK'sı kullanılmaz. Uygulama içi satın alma yoktur.
 
-## Çocuklar
+## Yaş grubu
 
-Oyun yaşa özel içerik barındırmaz ve çocuklardan veri toplamaz.
+Tugloon 13 yaş ve üzerindeki genel oyuncu kitlesi için tasarlanmıştır; 13 yaş
+altındaki çocuklara yönelik değildir.
 
 ## Değişiklikler
 
@@ -127,9 +128,10 @@ This information never leaves your device and is removed when you uninstall the 
 The only third party is **Google AdMob** (ads). No other analytics, crash
 reporting or social SDKs are used. There are no in-app purchases.
 
-## Children
+## Age group
 
-The game contains no age-restricted content and collects no data from children.
+Tugloon is designed for a general audience aged 13 and over. It is not directed
+to children under 13.
 
 ## Changes
 

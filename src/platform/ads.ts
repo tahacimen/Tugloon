@@ -6,7 +6,7 @@ import {
 } from "@capacitor-community/admob";
 
 /**
- * AdMob reklamları (native Android). Strateji GDD §14.5 kararının tersi değil,
+ * AdMob reklamları (native Android/iOS). Strateji GDD §14.5 kararının tersi değil,
  * onun güncellemesi: oyuncu dostu monetizasyon.
  *
  *  - ÖDÜLLÜ "devam et": ölünce isteğe bağlı, skoru kaybetmeden devam (ana kazanç).
@@ -27,8 +27,14 @@ const TEST_IDS = {
 
 // TODO(yayın): kendi reklam birimi kimliklerini buraya koy.
 const REAL_IDS = {
-  interstitial: "",
-  rewarded: "",
+  android: {
+    interstitial: "ca-app-pub-8892489378986653/9712138360",
+    rewarded: "ca-app-pub-8892489378986653/4855397509",
+  },
+  ios: {
+    interstitial: "ca-app-pub-8892489378986653/2480515606",
+    rewarded: "ca-app-pub-8892489378986653/1574628046",
+  },
 };
 
 /** Yayına çıkarken false yap. Test kimlikleri gerçek gelir üretmez. */
@@ -37,7 +43,9 @@ const USE_TEST = true;
 class Ads {
   private readonly native = Capacitor.isNativePlatform();
   private ready = false;
-  private ids = USE_TEST ? TEST_IDS : REAL_IDS;
+  private ids = USE_TEST
+    ? TEST_IDS
+    : REAL_IDS[Capacitor.getPlatform() === "ios" ? "ios" : "android"];
   private interstitialLoaded = false;
   private rewardedLoaded = false;
 
@@ -50,7 +58,8 @@ class Ads {
     if (!this.native) return;
     try {
       await AdMob.initialize({ initializeForTesting: USE_TEST });
-      await this.ensureConsent();
+      const canLoadAds = await this.ensureConsent();
+      if (!canLoadAds) return;
       this.ready = true;
       void this.loadInterstitial();
       void this.loadRewarded();
@@ -59,18 +68,29 @@ class Ads {
     }
   }
 
-  /** GDPR/UMP onayı. AdMob konsolunda mesajlar yapılandırılmalı (docs/ADMOB.md). */
-  private async ensureConsent(): Promise<void> {
+  /**
+   * Google kullanıcı izin yönetimi: Avrupa ve ABD eyalet mesajlarını işler.
+   * İzin durumu kesinleşmeden reklam isteği gönderilmez.
+   */
+  private async ensureConsent(): Promise<boolean> {
     try {
       const info = await AdMob.requestConsentInfo();
       if (
         info.isConsentFormAvailable &&
         info.status === AdmobConsentStatus.REQUIRED
       ) {
-        await AdMob.showConsentForm();
+        const result = await AdMob.showConsentForm();
+        return (
+          result.status === AdmobConsentStatus.OBTAINED ||
+          result.status === AdmobConsentStatus.NOT_REQUIRED
+        );
       }
+      return (
+        info.status === AdmobConsentStatus.OBTAINED ||
+        info.status === AdmobConsentStatus.NOT_REQUIRED
+      );
     } catch {
-      /* onay alınamazsa yine de kişiselleştirilmemiş reklamla devam edilebilir */
+      return false;
     }
   }
 

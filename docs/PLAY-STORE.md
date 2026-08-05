@@ -120,7 +120,7 @@ sallanarak, gecikmeli takip ediyor. Bu gecikmeyi öğrenmek oyunun kendisi.
 • Günün Koşusu: her gün herkese aynı diziliş
 • Türkçe ve İngilizce
 
-Reklam yok. Uygulama içi satın alma yok. İnternet gerekmez.
+İsteğe bağlı ödüllü reklamlar ve seyrek geçiş reklamları içerir. Uygulama içi satın alma yoktur. Oyun internet olmadan da oynanır; internet yalnızca reklamlar için gerekir.
 ```
 
 ## 6. Zorunlu formlar
@@ -154,8 +154,8 @@ Uygulamada **reklam VAR** → **"Yes, my app contains ads"** seç. Play, uygulam
 sayfasında "Contains ads" rozeti gösterir.
 
 ### Diğer
-- **Target audience:** yaş aralığı seç. **Çocuklara (13 altı) hedefleme** —
-  aksi halde AdMob için "Families" politikası ve ek kısıtlar gerekir. 13+ pratik.
+- **Target audience:** Tugloon, **13+ genel oyuncu kitlesi** olarak konumlandırılır.
+  Çocuklara (13 altı) hedeflenmez; mağaza formunda gerçek hedef kitleyi bu şekilde belirt.
 - **App access:** giriş/şifre gerekmiyor → tüm içerik erişilebilir
 
 ## 7. Yayınla

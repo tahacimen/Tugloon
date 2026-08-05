@@ -28,12 +28,11 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- AdMob uygulama kimliği. ŞU AN GOOGLE TEST KİMLİĞİDİR — gerçek gelir
-             üretmez. Yayına çıkarken AdMob konsolundaki kendi App ID'nle
-             değiştir (ca-app-pub-XXXX~YYYY). Ayrıntı: docs/ADMOB.md -->
+        <!-- Tugloon Android AdMob uygulama kimliği. Reklam birimleri
+             src/platform/ads.ts içinde platforma özel tanımlanır. -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-8892489378986653~9261546371" />
     </application>
 
     <!-- Permissions -->

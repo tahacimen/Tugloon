@@ -13,7 +13,6 @@ android/app/build/
 android/capacitor-cordova-android-plugins/
 android/local.properties
 android/.idea/
-ios/
 .env
 
 # İmza sırları ve anahtarlar — ASLA sürüm kontrolüne girmez.

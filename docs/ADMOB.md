@@ -55,8 +55,8 @@ içindeki `com.google.android.gms.ads.APPLICATION_ID` değerini kendi App ID'nle
 
 ```ts
 const REAL_IDS = {
-  interstitial: "ca-app-pub-XXXX/BBBB",
-  rewarded: "ca-app-pub-XXXX/AAAA",
+  android: { interstitial: "ca-app-pub-XXXX/BBBB", rewarded: "ca-app-pub-XXXX/AAAA" },
+  ios: { interstitial: "ca-app-pub-XXXX/DDDD", rewarded: "ca-app-pub-XXXX/CCCC" },
 };
 const USE_TEST = false;   // ← test yerine gerçek reklamlara geç
 ```
