@@ -58,6 +58,7 @@ class Ads {
     if (!this.native) return;
     try {
       await AdMob.initialize({ initializeForTesting: USE_TEST });
+      await this.requestTrackingAuthorization();
       const canLoadAds = await this.ensureConsent();
       if (!canLoadAds) return;
       this.ready = true;
@@ -65,6 +66,22 @@ class Ads {
       void this.loadRewarded();
     } catch {
       this.ready = false;
+    }
+  }
+
+  /**
+   * iOS'ta kişiselleştirilmiş reklam/ölçüm için Apple'ın sistem izni gerekir.
+   * Kullanıcı reddederse SDK yine izinsiz reklam akışıyla devam edebilir.
+   */
+  private async requestTrackingAuthorization(): Promise<void> {
+    if (Capacitor.getPlatform() !== "ios") return;
+    try {
+      const status = await AdMob.trackingAuthorizationStatus();
+      if (status.status === "notDetermined") {
+        await AdMob.requestTrackingAuthorization();
+      }
+    } catch {
+      // İzin penceresi gösterilemezse reklam sistemi oyunu engellemez.
     }
   }
 
