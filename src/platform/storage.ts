@@ -1,5 +1,6 @@
 import { type Stats, createStats } from "../game/badges";
 import { DEFAULT_SKIN } from "../game/skins";
+import type { RopeMode } from "../game/tuning";
 import { type Lang, detectLang } from "../i18n";
 
 /**
@@ -24,6 +25,8 @@ export interface SaveData {
   dailyBest: number;
   /** Arayüz dili. İlk açılışta cihaz dilinden türetilir. */
   lang: Lang;
+  /** İp uzunluğu / kontrol hissi. */
+  rope: RopeMode;
 }
 
 const KEY = "tugloon.save.v2";
@@ -42,6 +45,7 @@ function defaults(): SaveData {
     dailyDay: "",
     dailyBest: 0,
     lang: detectLang(),
+    rope: "medium",
   };
 }
 
@@ -71,6 +75,7 @@ export function load(): SaveData {
     dailyDay: typeof p.dailyDay === "string" ? p.dailyDay : "",
     dailyBest: num(p.dailyBest, 0),
     lang: p.lang === "tr" || p.lang === "en" ? p.lang : detectLang(),
+    rope: p.rope === "short" || p.rope === "long" ? p.rope : "medium",
   };
 }
 

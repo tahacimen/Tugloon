@@ -36,10 +36,12 @@ import { createScore, registerPass, resetScore } from "../src/game/scoring";
 import {
   T,
   WORLD_W,
+  applyRope,
   comboMultiplier,
   damping,
   gapWidth,
   period,
+  reachFactor,
   scrollSpeed,
 } from "../src/game/tuning";
 
@@ -147,9 +149,10 @@ section("3. Bariyer üretimi");
   let lastDir = 0;
   let generated = 0;
 
-  // Nesne kimliğiyle takip et — gapCenter karşılaştırmak kırılgan olurdu.
+  // Kayan boşluklarla anlık gapCenter gezdiği için çözülebilirlik SABİT merkeze
+  // (baseCenter) bakılarak kontrol edilir. Nesne kimliğiyle yeni bariyer yakalanır.
   let topRef = field.list[field.list.length - 1];
-  let prevCenter = field.list[0]?.gapCenter ?? WORLD_W / 2;
+  let prevCenter = field.list[0]?.baseCenter ?? WORLD_W / 2;
   const score = createScore();
 
   for (let i = 0; i < 300 * 120; i++) {
@@ -164,17 +167,18 @@ section("3. Bariyer üretimi");
       const gw = gapWidth(score.passed);
       const lo = gw / 2 + T.EDGE_MARGIN;
       const hi = WORLD_W - gw / 2 - T.EDGE_MARGIN;
-      const maxDelta = T.REACH_FACTOR * (T.SPACING / scrollSpeed(score.passed)) * T.V_MAX;
+      // Spawn, amp payı çıkarılmış maxDelta kullanır → tam maxDelta üst sınırdır.
+      const maxDelta = reachFactor() * (T.SPACING / scrollSpeed(score.passed)) * T.V_MAX;
 
-      if (Math.abs(top.gapCenter - prevCenter) > maxDelta + 1) violations++;
-      if (top.gapCenter < lo - 1 || top.gapCenter > hi + 1) outOfBounds++;
+      if (Math.abs(top.baseCenter - prevCenter) > maxDelta + 1) violations++;
+      if (top.baseCenter < lo - 1 || top.baseCenter > hi + 1) outOfBounds++;
 
-      const dir = top.gapCenter > prevCenter ? 1 : -1;
+      const dir = top.baseCenter > prevCenter ? 1 : -1;
       run = dir === lastDir ? run + 1 : 1;
       lastDir = dir;
       maxRun = Math.max(maxRun, run);
 
-      prevCenter = top.gapCenter;
+      prevCenter = top.baseCenter;
     }
   }
 
@@ -218,7 +222,7 @@ function runBot(
   field.reset(WORLD_H);
 
   let target = WORLD_W / 2;
-  let pendingTarget = WORLD_W / 2;
+  let aimError = 0;
   let reactionLeft = 0;
   let lockedOn: object | null = null;
 
@@ -231,16 +235,21 @@ function runBot(
       }
     }
 
+    // Yeni bariyeri görünce tepki gecikmesi başlar (insan refleksi).
     if (next && next !== lockedOn && BALLOON_Y - next.y < LOOKAHEAD) {
       lockedOn = next;
       const margin = next.gapWidth / 2 - T.HIT_R;
-      pendingTarget = next.gapCenter + noise.range(-1, 1) * margin * aimSlop;
+      aimError = noise.range(-1, 1) * margin * aimSlop;
       reactionLeft = REACTION;
     }
 
     if (reactionLeft > 0) {
       reactionLeft -= T.FIXED_DT;
-      if (reactionLeft <= 0) target = pendingTarget;
+    } else if (next) {
+      // Tepki verdikten SONRA hedefi sürekli takip et: boşluklar üst seviyede
+      // sağa-sola kayıyor ve gerçek oyuncu da gözüyle takip eder. Tek seferlik
+      // kilitleme bu mekaniği modellemez ve testi anlamsız kılar.
+      target = next.gapCenter + aimError;
     }
 
     stepBalloon(b, target, true, T.FIXED_DT);
@@ -277,6 +286,33 @@ section("4. Ulaşılabilirlik (çözülebilirlik kanıtı)");
   }
 
   check("kusursuz nişanlı bot 8/8 tohumda 150 bariyeri geçti", reached === 8, `${reached}/8`);
+
+  // HER İP MODU ayrı ayrı çözülebilir olmalı. Uzun ip = düşük K = yavaş yay:
+  // varsayılan ipe göre kalibre edilen REACH_FACTOR uzun ipte yetersiz kalabilir
+  // ve oyun oynanamaz hale gelir. Bu kontrol olmadan fark edilmez.
+  for (const mode of ["short", "medium", "long"] as const) {
+    applyRope(mode);
+    const res = [1, 2, 3, 4, 5, 6].map((s) => runBot(s, 0, 120));
+    const ok = res.filter((r) => r.cause === "hedefe ulaştı").length;
+    const worst = Math.min(...res.map((r) => r.passed));
+    check(
+      `ip "${mode}" çözülebilir (6/6 tohum, 120 bariyer)`,
+      ok === 6,
+      `${ok}/6, en kötü ${worst} bariyer, ζ=${damping().toFixed(2)}`,
+    );
+  }
+  // İp tutamacı ekranda kalmalı: balon %66'da, tutamaç ROPE_LEN altında.
+  // Taşarsa oyuncu ipin ucunu göremez ve oyun oynanamaz hale gelir.
+  for (const mode of ["short", "medium", "long"] as const) {
+    applyRope(mode);
+    const handleY = BALLOON_Y + T.ROPE_LEN;
+    check(
+      `ip "${mode}" tutamacı ekranda kalıyor`,
+      handleY < WORLD_H - 40,
+      `tutamaç ${Math.round(handleY)} / dünya ${Math.round(WORLD_H)} DB`,
+    );
+  }
+  applyRope("medium"); // sonraki testler varsayılan iple koşsun
 
   // Tohum çeşitliliği doğrudan üretilen diziden ölçülür. Skordan ölçülemez:
   // kusursuz nişancı bot her bariyerde perfect alır ve skoru layout'tan
@@ -514,7 +550,7 @@ section("10. World izleme alanları (gerçek oyun döngüsü)");
       () => new Set<string>(),
     );
     w.resize(WORLD_H);
-    w.start({ tutorial: false, mode: "endless", seed });
+    w.start({ mode: "endless", seed });
 
     for (let i = 0; i < steps && !died; i++) {
       pilot(w, p, i);
@@ -733,7 +769,7 @@ section("12. Devam et — reklam ödülü mantığı");
 
   // Önce skor biriktir (merkezleri hedefle), sonra duvara sürüp öl.
   const { w, p } = makeWorld();
-  w.start({ tutorial: false, mode: "endless", seed: 7 });
+  w.start({ mode: "endless", seed: 7 });
   let s = 0;
   while (w.phase === "play" && w.score.passed < 8 && s < 120 * 120) {
     p.held = true;
@@ -774,7 +810,7 @@ section("12. Devam et — reklam ödülü mantığı");
 
   // Erken ölümde (skor eşiğin altında) devam önerilmez — reklam değmez.
   const early = makeWorld();
-  early.w.start({ tutorial: false, mode: "endless", seed: 3 });
+  early.w.start({ mode: "endless", seed: 3 });
   rammWall(early.w, early.p, 120 * 40);
   check(
     "erken ölümde (skor<eşik) devam önerilmez",

@@ -18,9 +18,10 @@ export const T = {
   C_TAUT: 6.6,
   /** Bırakınca sürüklenme (1/s). Hız yarılanması ≈ 0.50 s. */
   C_FREE: 1.4,
-  /** Yatay hız tavanı (DB/s). Bariyer çözülebilirlik kısıtı bundan türetilir. */
-  V_MAX: 900,
-  /** Balon merkezi → ip tutamacı (DB). Parmağın ekranı kapatmasını engeller. */
+  /** Yatay hız tavanı (DB/s). Bariyer çözülebilirlik kısıtı bundan türetilir.
+   *  Extreme tempoda balon akışa yetişebilsin diye yüksek tutuldu. */
+  V_MAX: 1450,
+  /** Balon merkezi → ip tutamacı (DB). İp preset'iyle değişir (applyRope). */
   ROPE_LEN: 260,
   /** Görsel yarıçap (DB). */
   BALLOON_R: 46,
@@ -48,18 +49,28 @@ export const T = {
   GAP_STEP: 4,
   /** Gap merkezinin duvara minimum uzaklığı (DB). */
   EDGE_MARGIN: 40,
-  /** Çözülebilirlik güvenlik marjı. Ham V_MAX teorik sınırdır, insan ulaşamaz. */
-  REACH_FACTOR: 0.55,
+  /**
+   * Çözülebilirlik güvenlik marjı (REFERANS yay sertliğinde, REACH_REF_K).
+   * Ham V_MAX teorik sınırdır — yay gecikmesi yüzünden insan o mesafeye yetişemez.
+   *
+   * DİKKAT: maxDelta = reachFactor() × (SPACING/hız) × V_MAX. V_MAX veya hız
+   * değişince YENİDEN KALİBRE EDİLMELİ, yoksa üretim çözülemez olur.
+   */
+  REACH_FACTOR: 0.30,
+  /** REACH_FACTOR'ün kalibre edildiği yay sertliği (kısa ip). */
+  REACH_REF_K: 40,
   /** Aynı yönde izin verilen en fazla ardışık kaydırma. */
   MAX_SAME_DIR: 3,
 
   // ------------------------------------------------------------------- hız
-  /** Başlangıç kayma hızı (DB/s). */
-  SPEED_START: 340,
+  //  EXTREME tempo: hızlı başla, ilerledikçe çok hızlan. Çözülebilirlik kısıtı
+  //  V_MAX'a bağlı ve göreli olduğu için mutlak hız artışı adaleti bozmaz.
+  /** Başlangıç kayma hızı (DB/s). Eski 340'a göre belirgin hızlı açılış. */
+  SPEED_START: 480,
   /** Geçilen bariyer başına hızlanma (DB/s). */
-  SPEED_STEP: 6,
-  /** Kayma hızı tavanı (DB/s). 64. bariyerde ulaşılır. */
-  SPEED_MAX: 720,
+  SPEED_STEP: 7,
+  /** Kayma hızı tavanı (DB/s). 64. bariyerde ulaşılır (480 + 7×64 = 928). */
+  SPEED_MAX: 928,
 
   // ----------------------------------------------------------------- skor
   /** Perfect eşiği: balon, gap genişliğinin bu oranı kadar merkeze yakınsa. */
@@ -71,13 +82,20 @@ export const T = {
     [3, 2],
   ] as ReadonlyArray<readonly [number, number]>,
 
-  // ------------------------------------------------------------- öğretici
-  /** İlk bariyerin ekrana girmesi için tanınan süre (s). */
+  // ------------------------------------------------------------- başlangıç
+  /** İlk bariyerin ekrana girmesi için tanınan süre (s) — ilk saniye hazırlık. */
   GRACE: 1.6,
-  /** Öğreticide zamanın akış hızı. */
-  TUTORIAL_SPEED: 0.35,
-  /** İlk oturumda ölümsüz geçilen bariyer sayısı. */
-  TUTORIAL_BARRIERS: 2,
+
+  // ------------------------------------------------- oynayan (kayan) boşluklar
+  /** Bu bariyerden sonra boşluklar sağa-sola salınmaya başlar. */
+  MOVE_START: 40,
+  /** Salınım genliği bu bariyerde tavana ulaşır. */
+  MOVE_FULL: 90,
+  /** Maksimum salınım genliği (DB) — boşluk merkezinin gidip geldiği yarı-mesafe.
+   *  Fazlası (>100) yüksek hızla birleşince oyunu çözülemez yapıyor. */
+  MOVE_MAX_AMP: 80,
+  /** Salınım açısal hızı (rad/s). Düşük = yavaş, okunabilir sağ-sol. */
+  MOVE_FREQ: 0.85,
 
   // ---------------------------------------------------------------- görsel
   /** Kaç bariyerde bir irtifa bandı değişir. */
@@ -101,6 +119,69 @@ export const T = {
   /** İki geçiş reklamı arası en az süre (ms). */
   ADS_MIN_INTERVAL_MS: 60_000,
 };
+
+// ---------------------------------------------------------------------- ip
+
+export type RopeMode = "short" | "medium" | "long";
+
+/**
+ * İp uzunluğu preset'leri. Oyuncu başlangıçta seçer.
+ *
+ * İp yalnızca görsel değil hissi de değiştirir: kısa ip = yüksek yay sertliği
+ * (K), balon parmağa çabuk yetişir, az sallanır → kolay kontrol. Uzun ip =
+ * düşük K, daha yavaş ve daha çok sallanan sarkaç → zor ama daha "salland ırıcı".
+ * Sönüm oranı ζ her preset'te 0.57 tutulur (C, √K ile ölçeklenir) — karakter aynı.
+ */
+/**
+ * Uzunluk ve yay sertliği ters orantılı (gerçek sarkaçta ω = √(g/L)):
+ * uzun ip → düşük K → yavaş, geniş salınım → belirgin şekilde zor.
+ *
+ * Üst sınır ekrandan gelir: tutamaç balonun ROPE_LEN altında ve balon ekranın
+ * %66'sında (≈1267 DB). 520 DB'de tutamaç ≈1787 DB, dünya ≈1920 DB — sığıyor.
+ */
+export const ROPE_PRESETS: Record<RopeMode, { rope: number; k: number }> = {
+  short: { rope: 260, k: 40 },
+  medium: { rope: 380, k: 28 },
+  // k=20 çözülebilirlik testinde 5/6 kaldı; 23 hem geçiyor hem hâlâ en zor mod.
+  long: { rope: 520, k: 23 },
+};
+
+const ROPE_ZETA = 0.57;
+
+/** Seçili ipi etkin fiziğe uygular (T.ROPE_LEN / K_TAUT / C_TAUT değişir). */
+export function applyRope(mode: RopeMode): void {
+  const p = ROPE_PRESETS[mode] ?? ROPE_PRESETS.medium;
+  T.ROPE_LEN = p.rope;
+  T.K_TAUT = p.k;
+  T.C_TAUT = ROPE_ZETA * 2 * Math.sqrt(p.k);
+}
+
+/**
+ * Etkin erişim katsayısı — seçili ipe göre ölçeklenir.
+ *
+ * Uzun ip = düşük K = yavaş yay: balon aynı sürede daha az mesafe kat eder.
+ * Sabit bir katsayı kullanılırsa uzun ip ile üretilen diziler ULAŞILAMAZ olur
+ * (test bunu 0/6 olarak yakaladı). Yayın doğal frekansı ω=√K ile ölçeklenir.
+ */
+export function reachFactor(): number {
+  // Üs deneysel: √K (üs 0.5) yetersiz kaldı (uzun ip 0/6), doğrusal ölçekleme
+  // gerekti. Değeri değiştirirsen sim.ts'teki "ip … çözülebilir" testini koş.
+  return T.REACH_FACTOR * (T.K_TAUT / T.REACH_REF_K);
+}
+
+/**
+ * Geçilen bariyer sayısına göre boşluk salınım genliği (DB). 0 = sabit.
+ *
+ * Genlik ipe göre de ölçeklenir: salınan bir hedefi takip etmek doğrudan yay
+ * hızına bağlıdır ve yumuşak yay (uzun ip) faz gecikmesi yüzünden yetişemez.
+ * Sabit genlik uzun ipte oyunu çözülemez yapıyordu (test 0/6 yakaladı).
+ */
+export function moveAmp(passed: number): number {
+  if (passed < T.MOVE_START) return 0;
+  const t = Math.min(1, (passed - T.MOVE_START) / (T.MOVE_FULL - T.MOVE_START));
+  const ropeScale = Math.min(1, T.K_TAUT / T.REACH_REF_K);
+  return T.MOVE_MAX_AMP * t * ropeScale;
+}
 
 /** Sönüm oranı ζ — hissin tek özet sayısı. Ayar yaparken bunu hedefle. */
 export function damping(): number {

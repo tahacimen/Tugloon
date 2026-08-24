@@ -1,12 +1,20 @@
 import type { Rng } from "../core/rng";
-import { T, WORLD_W, gapWidth, scrollSpeed } from "./tuning";
+import { T, WORLD_W, gapWidth, moveAmp, reachFactor, scrollSpeed } from "./tuning";
 
 /** Yatay bulut şeridi. Gap dışındaki her yer katıdır. */
 export interface Barrier {
   /** Şeridin üst kenarının dünya Y'si (DB). */
   y: number;
-  /** Boşluk merkezinin X'i (DB). */
+  /** Boşluk merkezinin ANLIK X'i (DB) — salınımla değişir. Çarpışma bunu kullanır. */
   gapCenter: number;
+  /** Salınımın etrafında döndüğü sabit merkez (DB). */
+  baseCenter: number;
+  /** Salınım genliği (DB). 0 = sabit boşluk. */
+  amp: number;
+  /** Salınım faz kayması (rad). */
+  phase: number;
+  /** Doğduğundan beri geçen süre (s) — salınım hesabı için. */
+  age: number;
   /** Boşluk genişliği (DB). */
   gapWidth: number;
   /** Skoru sayıldı mı? */
@@ -60,6 +68,18 @@ export class BarrierField {
       const b = this.list[i]!;
       b.y += speed * dt;
 
+      // Kayan boşluk: merkez, temel etrafında sağa-sola salınır (yüksek seviye).
+      if (b.amp > 0) {
+        const lo = b.gapWidth / 2 + T.EDGE_MARGIN;
+        const hi = WORLD_W - b.gapWidth / 2 - T.EDGE_MARGIN;
+        b.age += dt;
+        b.gapCenter = clamp(
+          b.baseCenter + b.amp * Math.sin(T.MOVE_FREQ * b.age + b.phase),
+          lo,
+          hi,
+        );
+      }
+
       // Skor anı = şeridin MERKEZİ balon hizasını geçtiğinde (GDD §6).
       // Üst kenar kullanılırsa çarpışma penceresi hâlâ açıktır ve
       // "puan aldı, hemen öldü" durumu oluşur.
@@ -96,10 +116,14 @@ export class BarrierField {
     const lo = gw / 2 + T.EDGE_MARGIN;
     const hi = WORLD_W - gw / 2 - T.EDGE_MARGIN;
 
-    const prev = this.list.length > 0 ? this.list[this.list.length - 1]!.gapCenter : WORLD_W / 2;
+    // Kısıt, salınan anlık merkeze değil sabit temele göre kurulur.
+    const prev = this.list.length > 0 ? this.list[this.list.length - 1]!.baseCenter : WORLD_W / 2;
 
     const timeToNext = T.SPACING / scrollSpeed(passed);
-    const maxDelta = T.REACH_FACTOR * timeToNext * T.V_MAX;
+    const amp = moveAmp(passed);
+    // Salınım için pay bırak: temeller daha yakın olsun ki kayan boşluklar da
+    // ulaşılabilir kalsın (çözülebilirlik korunur).
+    const maxDelta = Math.max(60, reachFactor() * timeToNext * T.V_MAX - amp);
 
     let center = this.rng.range(
       Math.max(lo, prev - maxDelta),
@@ -120,9 +144,19 @@ export class BarrierField {
       this.dirRun = 1;
     }
 
-    const b = this.pool.pop() ?? { y: 0, gapCenter: 0, gapWidth: 0, scored: false, active: false };
+    const b =
+      this.pool.pop() ??
+      ({
+        y: 0, gapCenter: 0, baseCenter: 0, amp: 0, phase: 0, age: 0,
+        gapWidth: 0, scored: false, active: false,
+      } as Barrier);
+    const c = clamp(center, lo, hi);
     b.y = y;
-    b.gapCenter = clamp(center, lo, hi);
+    b.baseCenter = c;
+    b.gapCenter = c;
+    b.amp = amp;
+    b.phase = this.rng.range(0, Math.PI * 2);
+    b.age = 0;
     b.gapWidth = gw;
     b.scored = false;
     b.active = true;

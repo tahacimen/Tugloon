@@ -42,7 +42,7 @@ function drive(
     () => new Set<string>(),
   );
   w.resize(WORLD_H);
-  w.start({ tutorial: false, mode: "endless", seed });
+  w.start({ mode: "endless", seed });
 
   for (let i = 0; i < steps && !died; i++) {
     pilot(w, p);

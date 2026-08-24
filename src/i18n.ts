@@ -37,6 +37,12 @@ interface Strings {
   settings: string;
   privacy: string;
 
+  // ip uzunluğu
+  ropeLabel: string;
+  ropeShort: string;
+  ropeMedium: string;
+  ropeLong: string;
+
   // başlıklar / durumlar
   paused: string;
   newRecord: string;
@@ -102,6 +108,11 @@ const TR: Strings = {
   language: "Dil",
   settings: "Ayarlar",
   privacy: "Gizlilik",
+
+  ropeLabel: "İp uzunluğu",
+  ropeShort: "Kısa",
+  ropeMedium: "Orta",
+  ropeLong: "Uzun",
 
   paused: "Duraklatıldı",
   newRecord: "Yeni rekor!",
@@ -208,6 +219,11 @@ const EN: Strings = {
   language: "Language",
   settings: "Settings",
   privacy: "Privacy",
+
+  ropeLabel: "Rope length",
+  ropeShort: "Short",
+  ropeMedium: "Medium",
+  ropeLong: "Long",
 
   paused: "Paused",
   newRecord: "New record!",

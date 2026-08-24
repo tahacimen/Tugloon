@@ -16,7 +16,7 @@ import {
 import { dailySeed, dayKey, randomSeed } from "./game/daily";
 import type { Score } from "./game/scoring";
 import { SKINS, isUnlocked, skinById } from "./game/skins";
-import { T, WORLD_W } from "./game/tuning";
+import { type RopeMode, T, WORLD_W, applyRope } from "./game/tuning";
 import { World } from "./game/world";
 import type { DeathCause, Mode } from "./game/world";
 import {
@@ -57,7 +57,8 @@ const ovSecondary = must<HTMLButtonElement>("ov-secondary");
 const pauseBtn = must<HTMLButtonElement>("pause");
 const soundBtn = must<HTMLButtonElement>("t-sound");
 const hapticBtn = must<HTMLButtonElement>("t-haptic");
-const langBtn = must<HTMLButtonElement>("t-lang");
+const langLabel = must<HTMLParagraphElement>("lang-label");
+const langSelect = must<HTMLDivElement>("lang-select");
 const settingsBtn = must<HTMLButtonElement>("t-settings");
 const toast = must<HTMLDivElement>("toast");
 const badgeList = must<HTMLDivElement>("badge-list");
@@ -69,6 +70,10 @@ const viewSettings = must<HTMLDivElement>("view-settings");
 const settingsTitle = must<HTMLHeadingElement>("settings-title");
 const settingsText = must<HTMLParagraphElement>("settings-text");
 const settingsPrivacyBtn = must<HTMLButtonElement>("settings-privacy");
+const safeProbe = must<HTMLDivElement>("safe-probe");
+const ropeRow = must<HTMLDivElement>("rope-row");
+const ropeLabel = must<HTMLParagraphElement>("rope-label");
+const ropeSelect = must<HTMLDivElement>("rope-select");
 const skinList = must<HTMLDivElement>("skin-list");
 const statList = must<HTMLElement>("stat-list");
 
@@ -76,6 +81,7 @@ const state = load();
 const unlocked = new Set(state.badges);
 
 setLang(state.lang);
+applyRope(state.rope); // seçili ip uzunluğunu fiziğe uygula
 
 const audio = new Audio();
 const haptics = new Haptics();
@@ -110,6 +116,7 @@ world.skin = skinById(state.skin);
 let scale = 0;
 let lastW = 0;
 let lastH = 0;
+let lastSafeTop = -1;
 
 /**
  * Canvas boyutunu her karede CSS boyutuyla karşılaştırır, değiştiyse günceller.
@@ -122,19 +129,28 @@ let lastH = 0;
 function syncSize(): void {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
-  if (w === lastW && h === lastH) return;
   if (w === 0 || h === 0) return;
+
+  // Safe-area, ekran boyutu değişmeden de değişebilir (yön değişimi, iOS'ta
+  // gecikmeli uygulama), o yüzden boyutla birlikte o da karşılaştırılır.
+  const safeTopPx = safeProbe.getBoundingClientRect().height;
+  if (w === lastW && h === lastH && safeTopPx === lastSafeTop) return;
 
   lastW = w;
   lastH = h;
+  lastSafeTop = safeTopPx;
 
   const dpr = Math.min(window.devicePixelRatio || 1, T.DPR_MAX);
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   scale = canvas.width / WORLD_W;
 
+  // Üst safe-area payını dünya birimine çevir; HUD bu kadar aşağıdan başlar,
+  // yoksa skor çentiğin / Dynamic Island'ın altında kalıyor (iOS).
+  const safeTopDb = (safeTopPx / w) * WORLD_W;
+
   // Genişlik her zaman 1080 DB; yükseklik cihaz oranına göre uzar.
-  world.resize(WORLD_W * (h / w));
+  world.resize(WORLD_W * (h / w), safeTopDb);
 }
 
 const loop = createLoop(
@@ -198,8 +214,62 @@ function showMenu(): void {
 function showSettings(): void {
   showView("settings");
   settingsTitle.textContent = t().settings;
-  settingsText.textContent = `${t().sound} · ${t().vibration} · ${t().language}`;
+  settingsText.textContent = "";
   settingsPrivacyBtn.textContent = t().privacy;
+  renderLang();
+}
+
+/** Dil seçici (Türkçe / English). Ayarlar ekranında. */
+function renderLang(): void {
+  langLabel.textContent = t().language;
+  const opts: Array<[Lang, string]> = [
+    ["tr", "Türkçe"],
+    ["en", "English"],
+  ];
+  langSelect.replaceChildren();
+  for (const [code, name] of opts) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "rope-opt";
+    btn.textContent = name;
+    btn.setAttribute("aria-pressed", String(getLang() === code));
+    btn.addEventListener("click", () => {
+      if (getLang() === code) return;
+      state.lang = code;
+      save(state);
+      audio.click();
+      setLang(code); // dinleyiciler → applyChrome + repaint
+      renderLang();
+    });
+    langSelect.append(btn);
+  }
+}
+
+/** İp uzunluğu seçici (Kısa/Orta/Uzun). Seçim fiziğe uygulanır ve kaydedilir. */
+function renderRope(): void {
+  ropeLabel.textContent = t().ropeLabel;
+  const opts: Array<[RopeMode, string]> = [
+    ["short", t().ropeShort],
+    ["medium", t().ropeMedium],
+    ["long", t().ropeLong],
+  ];
+  ropeSelect.replaceChildren();
+  for (const [mode, name] of opts) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "rope-opt";
+    btn.textContent = name;
+    btn.setAttribute("aria-pressed", String(state.rope === mode));
+    btn.addEventListener("click", () => {
+      if (state.rope === mode) return;
+      state.rope = mode;
+      applyRope(mode); // T.ROPE_LEN/K_TAUT/C_TAUT'u değiştirir; fizik canlı okur
+      save(state);
+      audio.click();
+      renderRope();
+    });
+    ropeSelect.append(btn);
+  }
 }
 
 function paintMenu(): void {
@@ -216,6 +286,9 @@ function paintMenu(): void {
 
   ovPrimary.textContent = t().play;
   ovRevive.hidden = true;
+  // İp seçimi yalnızca ana menüde: oyun sonu / duraklat ekranlarında yer kaplamasın.
+  ropeRow.hidden = false;
+  renderRope();
   ovDaily.hidden = false;
   ovDaily.textContent = dailyLabel();
   ovBadges.hidden = false;
@@ -247,7 +320,6 @@ function startRun(mode: Mode): void {
   }
 
   world.start({
-    tutorial: !state.onboarded,
     mode,
     seed: mode === "daily" ? dailySeed(today) : randomSeed(),
   });
@@ -334,6 +406,7 @@ function showGameOver(cause: DeathCause, score: Score, _run: RunTrack, isRecord:
     ovRevive.textContent = t().reviveButton;
 
     ovPrimary.textContent = t().retry;
+    ropeRow.hidden = true;
     ovDaily.hidden = true;
     ovBadges.hidden = true;
     ovStatsBtn.hidden = true;
@@ -362,6 +435,7 @@ function paintPause(): void {
   ovStats.hidden = true;
   ovPrimary.textContent = t().resume;
   ovRevive.hidden = true;
+  ropeRow.hidden = true;
   ovDaily.hidden = true;
   ovBadges.hidden = true;
   ovStatsBtn.hidden = true;
@@ -377,11 +451,9 @@ function statCell(label: string, value: number | string, record = false): string
 function toggles(visible: boolean): void {
   soundBtn.hidden = !visible;
   hapticBtn.hidden = !visible;
-  langBtn.hidden = !visible;
   settingsBtn.hidden = !visible;
   soundBtn.textContent = t().sound;
   hapticBtn.textContent = t().vibration;
-  langBtn.textContent = getLang().toUpperCase();
   soundBtn.setAttribute("aria-pressed", String(state.sound));
   hapticBtn.setAttribute("aria-pressed", String(state.haptics));
 }
@@ -564,14 +636,6 @@ hapticBtn.addEventListener("click", () => {
   haptics.fire("selection");
 });
 
-langBtn.addEventListener("click", () => {
-  const next: Lang = getLang() === "tr" ? "en" : "tr";
-  state.lang = next;
-  save(state);
-  audio.click();
-  setLang(next); // dinleyicileri tetikler → applyChrome + repaint
-});
-
 settingsBtn.addEventListener("click", () => {
   showSettings();
 });
@@ -581,6 +645,14 @@ onLangChange(() => {
   document.documentElement.lang = getLang();
   applyChrome();
   repaint();
+  // Açık olan alt ekranlar da yeni dile göre yeniden yazılır.
+  if (!viewSettings.hidden) {
+    settingsTitle.textContent = t().settings;
+    settingsPrivacyBtn.textContent = t().privacy;
+    renderLang();
+  }
+  if (!viewBadges.hidden) renderBadges();
+  if (!viewStats.hidden) renderStats();
 });
 
 /** Ekrandan bağımsız sabit metinler (back butonları, geri butonu vb.). */
@@ -593,7 +665,7 @@ function applyChrome(): void {
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
-    if (world.phase === "play" || world.phase === "tutorial") showPause();
+    if (world.phase === "play") showPause();
     else audio.suspend();
     // Oyun sonu ekranındayken uygulama kapanırsa koşu istatistiği kaybolmasın.
     if (world.phase === "dead") commitRun();

@@ -39,7 +39,7 @@ import { type Score, createScore, registerPass, resetScore } from "./scoring";
 import { DEFAULT_SKIN, type Skin } from "./skins";
 import { T, WORLD_W, comboMultiplier, scrollSpeed } from "./tuning";
 
-export type Phase = "menu" | "tutorial" | "play" | "paused" | "dead";
+export type Phase = "menu" | "play" | "paused" | "dead";
 export type DeathCause = "barrier" | "wall";
 export type Mode = "endless" | "daily";
 
@@ -50,7 +50,6 @@ export interface WorldEvents {
 }
 
 export interface StartOptions {
-  tutorial: boolean;
   mode: Mode;
   seed: number;
 }
@@ -58,8 +57,8 @@ export interface StartOptions {
 /**
  * Oyun dünyası: durum makinesi + fizik + render orkestrasyonu.
  *
- * "menu" ve "tutorial" fazlarında balon canlıdır ama ölümsüzdür — menü statik
- * bir ekran değil, arka planda süzülen canlı bir sahnedir (GDD §9).
+ * "menu" fazında balon canlıdır ama ölümsüzdür — menü statik bir ekran değil,
+ * arka planda süzülen canlı bir sahnedir (GDD §9).
  */
 export class World {
   phase: Phase = "menu";
@@ -80,7 +79,6 @@ export class World {
   private shake = 0;
   private flash = 0;
   private trailTimer = 0;
-  private tutorialCleared = 0;
   private deathX = WORLD_W / 2;
 
   /** Parmak kaldırılmadan geçilen ardışık bariyer sayısı (Tek Nefes). */
@@ -93,11 +91,6 @@ export class World {
   private invuln = 0;
   /** Bu koşuda ödüllü "devam et" kullanıldı mı? (koşu başına bir kez). */
   private revivedThisRun = false;
-
-  /** Öğreticide zaman yavaşlar; oyuncunun ilk saniyesi öğrenmeye ayrılır. */
-  private get timeScale(): number {
-    return this.phase === "tutorial" ? T.TUTORIAL_SPEED : 1;
-  }
 
   constructor(
     private input: Input,
@@ -112,9 +105,13 @@ export class World {
     this.parallax = new Parallax(this.rng);
   }
 
-  resize(worldH: number): void {
+  /** Üst safe-area payı (DB). Çentik/Dynamic Island altında kalmamak için HUD'u iter. */
+  private safeTop = 0;
+
+  resize(worldH: number, safeTopDb = 0): void {
     this.worldH = worldH;
     this.balloonY = worldH * T.BALLOON_Y;
+    this.safeTop = safeTopDb;
   }
 
   /** Balonun dünya X'i. Başsız testler ve ileride hayalet kaydı için. */
@@ -146,7 +143,8 @@ export class World {
     this.mode = opts.mode;
     this.rng.reseed(opts.seed);
     this.resetRun();
-    this.phase = opts.tutorial ? "tutorial" : "play";
+    // Öğretici yok: ilk oyundan itibaren tam hız + ölümcül (kullanıcı kararı).
+    this.phase = "play";
   }
 
   private resetRun(): void {
@@ -160,7 +158,6 @@ export class World {
     this.bandTarget = 0;
     this.shake = 0;
     this.flash = 0;
-    this.tutorialCleared = 0;
     this.heldRun = 0;
     this.minGapRun = 0;
     this.nearWallPending = false;
@@ -201,8 +198,7 @@ export class World {
   }
 
   pause(): void {
-    if (this.phase !== "play" && this.phase !== "tutorial") return;
-    this.pausedFrom = this.phase;
+    if (this.phase !== "play") return;
     this.phase = "paused";
     this.input.release();
     this.audio.suspend();
@@ -210,20 +206,17 @@ export class World {
 
   resume(): void {
     if (this.phase !== "paused") return;
-    this.phase = this.pausedFrom;
+    this.phase = "play";
     this.audio.resume();
   }
 
-  private pausedFrom: "play" | "tutorial" = "play";
-
   // ------------------------------------------------------------------ step
 
-  step(rawDt: number): void {
-    const dt = rawDt * this.timeScale;
+  step(dt: number): void {
 
     this.particles.step(dt);
-    if (this.shake > 0) this.shake = Math.max(0, this.shake - rawDt * 3.6);
-    if (this.flash > 0) this.flash = Math.max(0, this.flash - rawDt * 11);
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 3.6);
+    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 11);
     if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
 
     if (this.phase === "paused") return;
@@ -248,8 +241,8 @@ export class World {
       (speed - T.SPEED_START) / (T.SPEED_MAX - T.SPEED_START),
     );
 
-    // Öğretici ölümsüzdür; devam sonrası kısa dokunulmazlık da öyle.
-    const immune = this.phase === "tutorial" || this.invuln > 0;
+    // Devam ettikten sonraki kısa dokunulmazlık.
+    const immune = this.invuln > 0;
 
     if (hitsWall(this.balloon)) {
       confine(this.balloon);
@@ -293,12 +286,7 @@ export class World {
       this.trackPass(crossed.gapWidth, result.perfect);
       this.bandTarget = bandIndex(this.score.passed);
 
-      if (this.phase === "tutorial") {
-        this.tutorialCleared++;
-        if (this.tutorialCleared >= T.TUTORIAL_BARRIERS) this.phase = "play";
-      }
-
-      // Öğreticide rozet verilmez — ölümsüzken kazanılan rozet hak edilmiş sayılmaz.
+      // Dokunulmazlık (devam) sırasında rozet verilmez — hak edilmiş sayılmaz.
       if (!immune) this.checkBadges();
     }
 
@@ -425,7 +413,7 @@ export class World {
     this.particles.draw(g);
     this.parallax.drawLayer(g, band, 2);
 
-    if (this.phase === "play" || this.phase === "tutorial") this.drawHud(g);
+    if (this.phase === "play") this.drawHud(g);
 
     if (this.flash > 0) {
       g.fillStyle = `rgba(255,255,255,${this.flash * 0.75})`;
@@ -437,7 +425,8 @@ export class World {
 
   /** HUD canvas'a çizilir; dünya birimiyle ölçeklendiği için her cihazda aynı. */
   private drawHud(g: CanvasRenderingContext2D): void {
-    const top = 96;
+    // Skor, çentiğin/Dynamic Island'ın altında kalmamalı: safe-area kadar itilir.
+    const top = 96 + this.safeTop;
 
     g.textAlign = "center";
     g.fillStyle = "rgba(255,255,255,.95)";
@@ -460,13 +449,5 @@ export class World {
     const sky = bandName(bandIndex(this.score.passed)).toUpperCase();
     const label = this.mode === "daily" ? `${t().dailyRun} · ${sky}` : sky;
     g.fillText(label, 40, top - 40);
-
-    if (this.phase === "tutorial") {
-      g.textAlign = "center";
-      g.fillStyle = "rgba(255,255,255,.92)";
-      g.font = "700 44px ui-rounded, 'Segoe UI', system-ui, sans-serif";
-      const msg = this.input.held ? t().drag : t().hold;
-      g.fillText(msg, WORLD_W / 2, this.balloonY + T.ROPE_LEN + 130);
-    }
   }
 }

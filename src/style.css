@@ -56,6 +56,17 @@ body {
   overflow: hidden;
 }
 
+/* Görünmez ölçer: yüksekliği = üst safe-area (çentik / Dynamic Island). */
+#safe-probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: env(safe-area-inset-top, 0px);
+  pointer-events: none;
+  visibility: hidden;
+}
+
 #stage {
   display: block;
   width: 100%;
@@ -353,6 +364,61 @@ body {
   margin: -4px 0 14px;
   color: rgba(255, 255, 255, 0.76);
   font-size: 0.86rem;
+}
+
+.settings-group-label {
+  margin: 4px 0 6px;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Ana menüdeki ip seçimi satırı. */
+.rope-row {
+  width: 100%;
+}
+
+.rope-row[hidden] {
+  display: none;
+}
+
+.rope-row .settings-group-label {
+  text-align: center;
+  margin: 0 0 6px;
+}
+
+.rope-select {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.rope-row .rope-select {
+  margin-bottom: 0;
+}
+
+.rope-opt {
+  flex: 1;
+  font-family: var(--font);
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 11px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+}
+
+.rope-opt[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+
+.rope-opt:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
 }
 
 /* ---------------------------------------------------------------- rozetler */
