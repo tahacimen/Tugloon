@@ -18,11 +18,17 @@ import {
  * Her hata yutulur; reklam sistemi oyunu ASLA durdurmaz.
  */
 
-// Google'ın resmi TEST reklam birimleri. Yayına çıkarken USE_TEST=false yap ve
-// REAL_IDS'i AdMob konsolundan aldığın gerçek kimliklerle doldur (docs/ADMOB.md).
+// Google'ın resmi TEST reklam birimleri. iOS ve Android kimlikleri farklıdır.
+// Yayına çıkarken USE_TEST=false yap ve REAL_IDS'i kullan.
 const TEST_IDS = {
-  interstitial: "ca-app-pub-3940256099942544/1033173712",
-  rewarded: "ca-app-pub-3940256099942544/5224354917",
+  android: {
+    interstitial: "ca-app-pub-3940256099942544/1033173712",
+    rewarded: "ca-app-pub-3940256099942544/5224354917",
+  },
+  ios: {
+    interstitial: "ca-app-pub-3940256099942544/4411468910",
+    rewarded: "ca-app-pub-3940256099942544/1712485313",
+  },
 };
 
 // Gerçek reklam birimi kimlikleri (AdMob konsolundan, platforma göre).
@@ -37,15 +43,16 @@ const REAL_IDS = {
   },
 };
 
-/** GERÇEK reklamlar aktif. Geliştirme/test için tekrar true yapabilirsin. */
-const USE_TEST = false;
+/** TestFlight doğrulaması için açık. App Store'a gönderilecek yapıda false olmalı. */
+const USE_TEST = true;
+
+export type RewardedResult = "rewarded" | "dismissed" | "unavailable";
 
 class Ads {
   private readonly native = Capacitor.isNativePlatform();
   private ready = false;
-  private ids = USE_TEST
-    ? TEST_IDS
-    : REAL_IDS[Capacitor.getPlatform() === "ios" ? "ios" : "android"];
+  private readonly platform = Capacitor.getPlatform() === "ios" ? "ios" : "android";
+  private ids = (USE_TEST ? TEST_IDS : REAL_IDS)[this.platform];
   private interstitialLoaded = false;
   private rewardedLoaded = false;
 
@@ -151,16 +158,16 @@ class Ads {
 
   /**
    * Ödüllü reklamı gösterir.
-   * @returns true = oyuncu ödülü hak etti (reklamı sonuna kadar izledi).
+   * @returns oyuncunun ödül kazanıp kazanmadığı veya reklamın hiç hazır olup olmadığı.
    */
-  async showRewarded(): Promise<boolean> {
-    if (!this.available) return false;
+  async showRewarded(): Promise<RewardedResult> {
+    if (!this.available) return "unavailable";
 
     let earned = false;
     let handle: { remove: () => Promise<void> } | null = null;
     try {
       if (!this.rewardedLoaded) await this.loadRewarded();
-      if (!this.rewardedLoaded) return false;
+      if (!this.rewardedLoaded) return "unavailable";
 
       handle = await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => {
         earned = true;
@@ -169,13 +176,13 @@ class Ads {
       const reward = await AdMob.showRewardVideoAd();
       if (reward && reward.amount > 0) earned = true;
     } catch {
-      earned = false;
+      return "unavailable";
     } finally {
       if (handle) await handle.remove().catch(() => {});
       this.rewardedLoaded = false;
       void this.loadRewarded();
     }
-    return earned;
+    return earned ? "rewarded" : "dismissed";
   }
 }
 

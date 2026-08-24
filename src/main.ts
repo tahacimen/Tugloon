@@ -187,6 +187,15 @@ function clearToasts(): void {
   toast.replaceChildren();
 }
 
+/** Kısa, akışı bölmeyen kullanıcı bildirimi. */
+function showToast(message: string): void {
+  const item = document.createElement("div");
+  item.className = "toast__item";
+  item.textContent = message;
+  toast.append(item);
+  window.setTimeout(() => item.remove(), 2700);
+}
+
 // -------------------------------------------------------------------- ekranlar
 
 type View = "main" | "badges" | "stats" | "settings";
@@ -568,7 +577,10 @@ ovRevive.addEventListener("click", () => {
   void (async () => {
     const rewarded = await ads.showRewarded();
     ovRevive.disabled = false;
-    if (!rewarded) return; // reklam izlenmedi/atlandı → oyun sonu ekranında kal
+    if (rewarded !== "rewarded") {
+      showToast(rewarded === "unavailable" ? t().adNotReady : t().adNotCompleted);
+      return;
+    }
     overlay.hidden = true;
     pauseBtn.hidden = false;
     toggles(false);

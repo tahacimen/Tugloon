@@ -75,6 +75,8 @@ interface Strings {
 
   // ödüllü "devam et"
   reviveButton: string;
+  adNotReady: string;
+  adNotCompleted: string;
 
   // HUD (canvas)
   hold: string;
@@ -142,6 +144,8 @@ const TR: Strings = {
   badgeToast: "rozet",
 
   reviveButton: "Reklam izle, devam et",
+  adNotReady: "Reklam şu an hazır değil. Biraz sonra tekrar dene.",
+  adNotCompleted: "Devam etmek için reklamı tamamlamalısın.",
 
   hold: "Basılı tut",
   drag: "Sürükle",
@@ -253,6 +257,8 @@ const EN: Strings = {
   badgeToast: "badge",
 
   reviveButton: "Watch ad, continue",
+  adNotReady: "The ad is not ready yet. Please try again shortly.",
+  adNotCompleted: "Complete the ad to continue.",
 
   hold: "Hold",
   drag: "Drag",
