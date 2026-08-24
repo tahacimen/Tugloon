@@ -44,7 +44,7 @@ const REAL_IDS = {
 };
 
 /** TestFlight doğrulaması için açık. App Store'a gönderilecek yapıda false olmalı. */
-const USE_TEST = true;
+const USE_TEST = false;
 
 export type RewardedResult = "rewarded" | "dismissed" | "unavailable";
 
