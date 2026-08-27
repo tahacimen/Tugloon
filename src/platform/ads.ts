@@ -19,7 +19,8 @@ import {
  */
 
 // Google'ın resmi TEST reklam birimleri. iOS ve Android kimlikleri farklıdır.
-// Yayına çıkarken USE_TEST=false yap ve REAL_IDS'i kullan.
+// Yerel/QA doğrulamasında USE_TEST=true yapılır; App Store yapısında gerçek
+// birimler kullanılmalıdır.
 const TEST_IDS = {
   android: {
     interstitial: "ca-app-pub-3940256099942544/1033173712",
@@ -43,7 +44,7 @@ const REAL_IDS = {
   },
 };
 
-/** TestFlight doğrulaması için açık. App Store'a gönderilecek yapıda false olmalı. */
+/** App Store yapısı gerçek reklam birimlerini kullanır. */
 const USE_TEST = false;
 
 export type RewardedResult = "rewarded" | "dismissed" | "unavailable";
@@ -64,8 +65,9 @@ class Ads {
   async init(): Promise<void> {
     if (!this.native) return;
     try {
+      // iOS'taki ATT istemi AppDelegate'te uygulama aktif olur olmaz tetiklenir.
+      // Böylece reklam SDK'sı başlatılmadan önce sistem izni isteği sunulmuş olur.
       await AdMob.initialize({ initializeForTesting: USE_TEST });
-      await this.requestTrackingAuthorization();
       const canLoadAds = await this.ensureConsent();
       if (!canLoadAds) return;
       this.ready = true;
@@ -73,22 +75,6 @@ class Ads {
       void this.loadRewarded();
     } catch {
       this.ready = false;
-    }
-  }
-
-  /**
-   * iOS'ta kişiselleştirilmiş reklam/ölçüm için Apple'ın sistem izni gerekir.
-   * Kullanıcı reddederse SDK yine izinsiz reklam akışıyla devam edebilir.
-   */
-  private async requestTrackingAuthorization(): Promise<void> {
-    if (Capacitor.getPlatform() !== "ios") return;
-    try {
-      const status = await AdMob.trackingAuthorizationStatus();
-      if (status.status === "notDetermined") {
-        await AdMob.requestTrackingAuthorization();
-      }
-    } catch {
-      // İzin penceresi gösterilemezse reklam sistemi oyunu engellemez.
     }
   }
 

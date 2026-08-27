@@ -92,7 +92,9 @@ const input = createInput(canvas);
 
 // Reklamları native'de başlat (web/standalone'da sessizce no-op). GDPR onayı
 // eklenti tarafından içeride istenir.
-void ads.init();
+// iOS'ta ATT istemi AppDelegate'in uygulama-aktif akışında yerel olarak
+// gösterilir. Küçük gecikme, reklam SDK'sını bu istemden sonra başlatır.
+window.setTimeout(() => void ads.init(), 500);
 
 // Koşu istatistikleri ölüm ANINDA değil, koşu KESİNLEŞİNCE (tekrar dene / menü)
 // yazılır. Aksi halde "devam et" ile süren tek bir oyun birden çok kez sayılırdı.
