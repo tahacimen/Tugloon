@@ -514,3 +514,33 @@ simülasyonda test edilebilir — aksi halde bir rozetin hiç tetiklenmediğini 
 oyuncu şikâyet edince öğrenirdik. (Nitekim iki tanesi tam olarak böyle yakalandı.)
 
 `World` izleme alanlarını doldurur, `main.ts` kaydeder ve gösterir.
+
+---
+
+## Kayıp Renkler güncellemesi
+
+Hikaye: fırtına bulutu Gümbür bayrama çağrılmadığı için gök adalarının renklerini
+yutar. Mina'nın balonu Tugi renkleri geri toplar. §7.1'deki "outline yok, sade
+vektör" yönünün yerini parlak, şekerleme renkli çizim alır.
+
+**Damlalar.** Her kapının boşluğunda ve iki kapının ortasında birer renk damlası
+durur. Her yeni dünyaya solgun girilir; 16 damla renkleri tamamlar ve +5 puan verir.
+
+**Güçler.** İlki 5. kapıda, sonra 8–12 kapıda bir. İlk beşi sabit sırayla tanıtılır.
+
+| Güç | Etki |
+|---|---|
+| Dev Tugi | 5 s boyunca 2.3 kat büyür, kapıları kırar |
+| Kalkan | Bir çarpmayı yutar |
+| Mıknatıs | 8 s yakındaki damlaları çeker |
+| Kum saati | 5 s dünya %60 hızda akar, balonun yayı değişmez |
+| Roket | 2.2 kat hızla üç kapı kırar |
+
+Kırılarak geçilen kapı +1 puandır; combo ne artar ne sıfırlanır. Güç bitince 1 s
+dokunulmazlık vardır. Güç yerleşimi tohuma bağlıdır: Günün Koşusu herkeste aynıdır.
+
+**Aksiyon.** Kapı kırılınca sarsıntı, 0.09 s ağır çekim, parçalar ve güçlü titreşim.
+Sarsıntı Ayarlar'dan kapatılır; cihazda "hareketi azalt" açıksa kapalı başlar.
+
+**Sırada:** hikaye haritası (60 bölüm, üç can, yıldız), ada onarımı, kostümler,
+günlük sandık. Sayısal ayarların hepsi `tuning.ts` içindedir.

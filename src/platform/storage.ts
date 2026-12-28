@@ -13,6 +13,8 @@ export interface SaveData {
   bestCombo: number;
   sound: boolean;
   haptics: boolean;
+  /** Ekran sarsıntısı ve yakınlaşma. */
+  shake: boolean;
   /** Öğretici gösterildi mi? */
   onboarded: boolean;
   /** Açılmış rozet kimlikleri. */
@@ -38,6 +40,7 @@ function defaults(): SaveData {
     bestCombo: 0,
     sound: true,
     haptics: true,
+    shake: !prefersCalm(),
     onboarded: false,
     badges: [],
     skin: DEFAULT_SKIN.id,
@@ -62,6 +65,7 @@ export function load(): SaveData {
     bestCombo: num(p.bestCombo, base.bestCombo),
     sound: p.sound !== false,
     haptics: p.haptics !== false,
+    shake: typeof p.shake === "boolean" ? p.shake : base.shake,
     onboarded: p.onboarded === true,
     badges: Array.isArray(p.badges) ? p.badges.filter((b) => typeof b === "string") : [],
     skin: typeof p.skin === "string" ? p.skin : base.skin,
@@ -71,6 +75,7 @@ export function load(): SaveData {
       totalPerfects: num(p.stats?.totalPerfects, 0),
       longestCombo: num(p.stats?.longestCombo, 0),
       bestBand: num(p.stats?.bestBand, 0),
+      totalDrops: num(p.stats?.totalDrops, 0),
     },
     dailyDay: typeof p.dailyDay === "string" ? p.dailyDay : "",
     dailyBest: num(p.dailyBest, 0),
@@ -94,6 +99,11 @@ function read(key: string): unknown {
   } catch {
     return null;
   }
+}
+
+/** Cihazda "hareketi azalt" açıksa sarsıntı kapalı başlar. */
+function prefersCalm(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 function num(v: unknown, fallback: number): number {

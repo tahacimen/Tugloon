@@ -21,6 +21,8 @@ const result = await build({
   format: "iife",
   target: "es2020",
   minify: true,
+  // Yazı tipi de tek dosyaya gömülür — file:// üzerinde ayrı dosya yok.
+  loader: { ".woff2": "dataurl" },
   write: false,
   absWorkingDir: root,
   // CSS ayrı bir çıktı olarak üretildiği için outdir şart; write:false olduğu

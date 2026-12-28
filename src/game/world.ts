@@ -1,16 +1,13 @@
 import type { Input } from "../core/input";
 import { createRng } from "../core/rng";
-import { bandName, t } from "../i18n";
-import { bandIndex, css, mixBands } from "../render/bands";
-import {
-  drawAura,
-  drawBalloon,
-  drawBarrier,
-  drawRope,
-  drawSpeedLines,
-} from "../render/entities";
+import { bandName, powerName, t } from "../i18n";
+import { GATE_COLORS, rainbow } from "../render/art";
+import { BAND_GATES, bandIndex, mixBands } from "../render/bands";
+import { drawBalloon, drawBarrier, drawItem, drawPowerAura, drawRope } from "../render/entities";
+import { type HudState, type Shout, drawHud, drawShouts } from "../render/hud";
 import { Parallax } from "../render/parallax";
 import { Particles } from "../render/particles";
+import { drawMenuStage } from "../render/stage";
 import type { Audio } from "../platform/audio";
 import type { Haptics } from "../platform/haptics";
 import {
@@ -33,9 +30,10 @@ import {
   evaluateBadges,
   resetRunTrack,
 } from "./badges";
-import { BarrierField } from "./barriers";
+import { type Barrier, BarrierField } from "./barriers";
+import { type Item, ItemField, type PowerKind } from "./items";
 import { balloonHitsBarrier } from "./collision";
-import { type Score, createScore, registerPass, resetScore } from "./scoring";
+import { type Score, createScore, registerPass, registerSmash, resetScore } from "./scoring";
 import { DEFAULT_SKIN, type Skin } from "./skins";
 import { T, WORLD_W, comboMultiplier, scrollSpeed } from "./tuning";
 
@@ -66,11 +64,18 @@ export class World {
   readonly score: Score = createScore();
   readonly run: RunTrack = createRunTrack();
   skin: Skin = DEFAULT_SKIN;
+  /** Ayarlardan kapatılabilir: ekran sarsıntısı, yakınlaşma ve vuruş anı. */
+  motion = true;
+  /** Menüde karakterlerin duracağı boşluk (DB) — arayüzden ölçülür. */
+  menuStage = { top: 300, bottom: 900 };
+  /** Bu koşuda toplanan damla. */
+  drops = 0;
 
   private balloon: Balloon = createBalloon();
   private rng = createRng();
   private field: BarrierField;
-  private parallax: Parallax;
+  private items = new ItemField();
+  private parallax = new Parallax();
   private particles = new Particles();
 
   private worldH = 1920;
@@ -79,7 +84,26 @@ export class World {
   private shake = 0;
   private flash = 0;
   private trailTimer = 0;
-  private deathX = WORLD_W / 2;
+
+  // --- güçler
+  private shield = false;
+  private giantLeft = 0;
+  private magnetLeft = 0;
+  private slowLeft = 0;
+  private rocketGates = 0;
+
+  // --- görsel etki durumu
+  /** Boy: sönümlü yay, büyürken ve küçülürken esner. */
+  private size = 1;
+  private sizeV = 0;
+  /** Vuruş anı: kalan ağır çekim (s). */
+  private hitStop = 0;
+  private zoom = 0;
+  /** Gökyüzünün renk seviyesi: hedef ve ekrandaki değer. */
+  private vividTarget = 1;
+  private vivid = 1;
+  private shouts: Shout[] = [];
+
 
   /** Parmak kaldırılmadan geçilen ardışık bariyer sayısı (Tek Nefes). */
   private heldRun = 0;
@@ -102,7 +126,6 @@ export class World {
     private getUnlocked: () => ReadonlySet<string>,
   ) {
     this.field = new BarrierField(this.rng);
-    this.parallax = new Parallax(this.rng);
   }
 
   /** Üst safe-area payı (DB). Çentik/Dynamic Island altında kalmamak için HUD'u iter. */
@@ -135,14 +158,17 @@ export class World {
   /** Menü sahnesi: bariyersiz, ölümsüz, sadece süzülen balon. */
   enterMenu(): void {
     this.resetRun();
+    this.vivid = this.vividTarget = 1;
     this.phase = "menu";
     this.field.list.length = 0;
+    this.items.clear();
   }
 
   start(opts: StartOptions): void {
     this.mode = opts.mode;
     this.rng.reseed(opts.seed);
     this.resetRun();
+    this.items.reset(opts.seed);
     // Öğretici yok: ilk oyundan itibaren tam hız + ölümcül (kullanıcı kararı).
     this.phase = "play";
   }
@@ -154,6 +180,10 @@ export class World {
     this.field.reset(this.worldH);
     this.parallax.reset(this.worldH);
     this.particles.clear();
+    this.clearPowers();
+    this.shouts.length = 0;
+    this.drops = 0;
+    this.vivid = this.vividTarget = T.VIVID_MIN;
     this.bandMix = 0;
     this.bandTarget = 0;
     this.shake = 0;
@@ -163,6 +193,18 @@ export class World {
     this.nearWallPending = false;
     this.invuln = 0;
     this.revivedThisRun = false;
+  }
+
+  private clearPowers(): void {
+    this.shield = false;
+    this.giantLeft = this.magnetLeft = this.slowLeft = this.rocketGates = 0;
+    this.size = 1;
+    this.sizeV = this.hitStop = this.zoom = 0;
+  }
+
+  /** Kapıları kıran bir güç etkin mi? */
+  private get smashing(): boolean {
+    return this.giantLeft > 0 || this.rocketGates > 0;
   }
 
   /** Ödüllü "devam et" önerilebilir mi? (öldü, henüz devam etmedi, skor değer). */
@@ -185,7 +227,8 @@ export class World {
     if (this.phase !== "dead") return;
     resetBalloon(this.balloon);
     this.field.reset(this.worldH);
-    this.parallax.step(0, 0, this.worldH); // durumu tazele
+    this.items.clear();
+    this.clearPowers();
     this.particles.clear();
     this.invuln = T.REVIVE_INVULN;
     this.revivedThisRun = true;
@@ -212,14 +255,22 @@ export class World {
 
   // ------------------------------------------------------------------ step
 
-  step(dt: number): void {
+  step(realDt: number): void {
+    if (this.phase === "paused") return;
+
+    // Vuruş anı: kapı kırılınca dünya bir an ağırlaşır.
+    let dt = realDt;
+    if (this.hitStop > 0) {
+      this.hitStop -= realDt;
+      dt *= 0.2;
+    }
 
     this.particles.step(dt);
-    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 3.6);
+    this.stepShouts(realDt);
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - realDt * 2.4);
+    this.zoom *= Math.exp(-realDt * 5);
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 11);
     if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
-
-    if (this.phase === "paused") return;
 
     if (this.phase === "dead") {
       // Ölümden sonra dünya durur; sadece parçacıklar yaşar.
@@ -230,12 +281,17 @@ export class World {
 
     if (this.phase === "menu") {
       confine(this.balloon);
-      this.parallax.step(dt, T.SPEED_START * 0.6, this.worldH);
+      this.parallax.step(dt, T.SPEED_START * 0.35, this.worldH, 0);
       this.emitTrail(dt);
       return;
     }
 
     // --- oynanış
+    this.stepPowers(dt);
+    // Kum saati ve roket yalnızca dünyanın akışını değiştirir; balonun yayı aynı kalır.
+    const factor =
+      this.rocketGates > 0 ? T.ROCKET_FACTOR : this.slowLeft > 0 ? T.SLOW_FACTOR : 1;
+    const worldDt = dt * factor;
     const speed = scrollSpeed(this.score.passed);
     this.audio.setWind(
       (speed - T.SPEED_START) / (T.SPEED_MAX - T.SPEED_START),
@@ -246,45 +302,73 @@ export class World {
 
     if (hitsWall(this.balloon)) {
       confine(this.balloon);
-      if (!immune) {
-        this.die("wall");
-        return;
+      if (!immune && !this.smashing) {
+        if (!this.spendShield()) {
+          this.die("wall");
+          return;
+        }
       }
       this.shake = Math.max(this.shake, 0.35);
     }
 
     // Duvar Öpücüğü: ölüm çizgisine yaklaş, sonra bir bariyer geçerek kurtul.
-    if (wallGap(this.balloon.x) <= NEAR_WALL_DIST) this.nearWallPending = true;
+    if (!this.smashing && wallGap(this.balloon.x) <= NEAR_WALL_DIST) this.nearWallPending = true;
 
     // Tek Nefes: parmak kalkınca seri sıfırlanır.
     if (!this.input.held) this.heldRun = 0;
 
-    this.parallax.step(dt, speed, this.worldH);
+    this.parallax.step(worldDt, speed, this.worldH, this.bandTarget);
     this.emitTrail(dt);
 
-    const crossed = this.field.advance(dt, this.score.passed, this.balloonY, this.worldH);
+    const crossed = this.field.advance(worldDt, this.score.passed, this.balloonY, this.worldH);
+    this.items.populate(this.field.list);
+    this.items.advance(
+      speed * worldDt, dt, this.balloon.x, this.balloonY,
+      T.REACH + (this.size - 1) * T.VISUAL_R, this.magnetLeft > 0, this.worldH, this.take,
+    );
 
     for (const b of this.field.list) {
-      if (balloonHitsBarrier(this.balloon.x, this.balloonY, b)) {
+      if (this.smashing) {
+        const reach = T.VISUAL_R * this.size;
+        if (!b.broken && !b.scored && b.y + T.THICKNESS > this.balloonY - reach && b.y < this.balloonY + reach) {
+          this.smash(b);
+        }
+      } else if (balloonHitsBarrier(this.balloon.x, this.balloonY, b)) {
         if (immune) continue;
+        if (this.spendShield()) {
+          b.broken = true;
+          break;
+        }
         this.die("barrier");
         return;
       }
     }
 
-    if (crossed) {
+    if (crossed?.broken) {
+      // Güçle geçildi: sayılır ama nişan/cesaret rozetlerine yazılmaz.
+      registerSmash(this.score);
+      this.run.passed = this.score.passed;
+      this.enterBand();
+      if (!immune) this.checkBadges();
+    } else if (crossed) {
       const result = registerPass(this.score, this.balloon.x, crossed);
       if (result.perfect) {
         this.particles.perfect(this.balloon.x, this.balloonY);
         this.audio.perfect(this.score.combo);
         this.haptics.fire("light");
+        const cheer = [3, 6, 10].indexOf(this.score.combo);
+        if (cheer >= 0) {
+          this.shout(t().cheers[cheer]!, "#ffffff");
+          this.zoom = 0.8;
+          this.shake = Math.max(this.shake, 0.3);
+        }
       } else {
         this.audio.pass();
         if (this.score.passed > 1) this.audio.comboLost();
       }
 
       this.trackPass(crossed.gapWidth, result.perfect);
-      this.bandTarget = bandIndex(this.score.passed);
+      this.enterBand();
 
       // Dokunulmazlık (devam) sırasında rozet verilmez — hak edilmiş sayılmaz.
       if (!immune) this.checkBadges();
@@ -292,6 +376,116 @@ export class World {
 
     // Bant geçişi: üstel yaklaşma, ~3 s'de %95.
     this.bandMix += (this.bandTarget - this.bandMix) * Math.min(1, dt * T.BAND_LERP);
+    this.vivid += (this.vividTarget - this.vivid) * Math.min(1, dt * 2.5);
+  }
+
+  // ---------------------------------------------------------- damla ve güçler
+
+  /** Yeni dünyaya girildi mi? Girildiyse renkler solar ve adı duyurulur. */
+  private enterBand(): void {
+    const next = bandIndex(this.score.passed);
+    if (next === this.bandTarget) return;
+    this.bandTarget = next;
+    this.vividTarget = T.VIVID_MIN;
+    this.shout(bandName(next), "#ffffff");
+  }
+
+  private take = (it: Item): void => {
+    if (it.power) {
+      this.givePower(it.power);
+      this.particles.pop(it.x, it.y, "#ffffff", 16);
+      return;
+    }
+    this.drops++;
+    this.particles.pop(it.x, it.y, rainbow(it.color), 7);
+    this.sizeV += 1.1;
+    this.audio.drop(this.drops);
+
+    if (this.vividTarget < 1) {
+      this.vividTarget += (1 - T.VIVID_MIN) / T.VIVID_DROPS;
+      if (this.vividTarget > 0.999) {
+        this.vividTarget = 1;
+        this.score.points += T.VIVID_BONUS;
+        this.shout(`${t().colorsBack} +${T.VIVID_BONUS}`, "#ffe04d");
+        this.zoom = 1;
+        this.haptics.fire("medium");
+      }
+    }
+  };
+
+  /** Gücü balona verir. Toplama ve testler kullanır. */
+  givePower(kind: PowerKind): void {
+    if (kind === "shield") this.shield = true;
+    else if (kind === "magnet") this.magnetLeft = T.MAGNET_TIME;
+    else if (kind === "slow") this.slowLeft = T.SLOW_TIME;
+    else if (kind === "rocket") this.rocketGates = T.ROCKET_GATES;
+    else this.giantLeft = T.GIANT_TIME;
+
+    if (kind === "giant" || kind === "rocket") this.shake = Math.max(this.shake, 0.6);
+    this.shout(powerName(kind), "#ffe04d");
+    this.audio.power();
+    this.haptics.fire("medium");
+  }
+
+  private stepPowers(dt: number): void {
+    this.magnetLeft = Math.max(0, this.magnetLeft - dt);
+    this.slowLeft = Math.max(0, this.slowLeft - dt);
+    if (this.giantLeft > 0) {
+      this.giantLeft = Math.max(0, this.giantLeft - dt);
+      if (this.giantLeft === 0) this.invuln = Math.max(this.invuln, T.POWER_GRACE);
+    }
+    const target = this.giantLeft > 0 ? T.GIANT_SIZE : 1;
+    this.sizeV += ((target - this.size) * 190 - this.sizeV * 11) * dt;
+    this.size = Math.max(0.7, this.size + this.sizeV * dt);
+  }
+
+  private smash(b: Barrier): void {
+    b.broken = true;
+    const [, color] = GATE_COLORS[this.gateColor(b.serial)]!;
+    this.particles.smash(
+      this.balloon.x, b.y + T.THICKNESS / 2, b.gapCenter - b.gapWidth / 2, b.gapCenter + b.gapWidth / 2, color,
+    );
+    this.shake = 1;
+    if (this.motion) {
+      this.zoom = 1;
+      this.hitStop = 0.09;
+    }
+    this.sizeV -= 5;
+    this.audio.smash();
+    this.haptics.fire("heavy");
+
+    if (this.rocketGates > 0 && --this.rocketGates === 0) {
+      this.invuln = Math.max(this.invuln, T.POWER_GRACE);
+    }
+  }
+
+  /** Kalkan varsa çarpmayı yutar. */
+  private spendShield(): boolean {
+    if (!this.shield) return false;
+    this.shield = false;
+    this.invuln = T.POWER_GRACE;
+    this.shake = 0.8;
+    this.particles.pop(this.balloon.x, this.balloonY, "#9ff3ff", 22);
+    this.audio.shieldBreak();
+    this.haptics.fire("heavy");
+    return true;
+  }
+
+  private gateColor(i: number): number {
+    const set = BAND_GATES[this.bandTarget]!;
+    return set[i % set.length]!;
+  }
+
+  private shout(text: string, color: string): void {
+    // Aynı anda en fazla iki yazı: üst üste binmesinler.
+    if (this.shouts.length > 1) this.shouts.shift();
+    for (const s of this.shouts) s.lift += 150;
+    this.shouts.push({ text, color, life: 1, lift: 0 });
+  }
+
+  private stepShouts(dt: number): void {
+    for (const s of this.shouts) s.life -= dt * 0.8;
+    while (this.shouts.length > 0 && this.shouts[0]!.life <= 0) this.shouts.shift();
   }
 
   private bandTarget = 0;
@@ -338,17 +532,16 @@ export class World {
     this.trailTimer += dt;
     if (this.trailTimer < 0.09) return;
     this.trailTimer = 0;
-    this.particles.trail(this.balloon.x, this.balloonY + T.BALLOON_R * 1.3);
+    this.particles.trail(this.balloon.x, this.balloonY + T.VISUAL_R * this.size * 1.3);
   }
 
   private die(cause: DeathCause): void {
-    this.deathX = this.balloon.x;
     this.phase = "dead";
     this.shake = 1;
     this.flash = cause === "barrier" ? 1 : 0.3;
 
-    if (cause === "barrier") this.particles.burst(this.balloon.x, this.balloonY);
-    else this.particles.deflate(this.balloon.x, this.balloonY);
+    if (cause === "barrier") this.particles.burst(this.balloon.x, this.balloonY, this.skin.mid);
+    else this.particles.deflate(this.balloon.x, this.balloonY, this.skin.mid);
 
     this.audio.die();
     this.haptics.fire("error");
@@ -374,80 +567,85 @@ export class World {
    */
   render(g: CanvasRenderingContext2D, alpha: number, nowMs: number, scale: number): void {
     const band = mixBands(this.bandMix);
+    const h = this.worldH;
 
-    let ox = 0;
-    let oy = 0;
-    if (this.shake > 0) {
-      ox = (Math.random() - 0.5) * 26 * this.shake * scale;
-      oy = (Math.random() - 0.5) * 26 * this.shake * scale;
+    // Sarsıntı: düzgün salınım + hafif dönme. Kare hızından bağımsız olsun diye
+    // rastgele değil zamana bağlı. Yakınlaştırma kenarların açılmasını örter.
+    const q = this.motion ? this.shake * this.shake : 0;
+    const z = scale * (1 + (this.motion ? this.zoom * 0.03 : 0) + q * 0.035);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.translate(
+      (WORLD_W / 2 + Math.sin(nowMs / 17) * q * 22) * scale,
+      (h / 2 + Math.sin(nowMs / 13 + 1) * q * 18) * scale,
+    );
+    g.rotate(Math.sin(nowMs / 23) * q * 0.013);
+    g.scale(z, z);
+    g.translate(-WORLD_W / 2, -h / 2);
+
+    this.parallax.draw(g, band, this.vivid, h, nowMs);
+
+    if (this.phase === "menu") {
+      this.particles.draw(g);
+      drawMenuStage(g, this.menuStage.top, this.menuStage.bottom, this.skin, nowMs);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      return;
     }
-    g.setTransform(scale, 0, 0, scale, ox, oy);
 
-    // Gökyüzü
-    const grd = g.createLinearGradient(0, 0, 0, this.worldH);
-    grd.addColorStop(0, css(band.sky[0]));
-    grd.addColorStop(0.55, css(band.sky[1]));
-    grd.addColorStop(1, css(band.sky[2]));
-    g.fillStyle = grd;
-    g.fillRect(-60, -60, WORLD_W + 120, this.worldH + 120);
-
-    this.parallax.drawStars(g, band, nowMs);
-    this.parallax.drawLayer(g, band, 0);
-    this.parallax.drawLayer(g, band, 1);
-
-    for (const b of this.field.list) drawBarrier(g, b, band);
-
-    const bx = this.phase === "dead" ? this.deathX : balloonRenderX(this.balloon, alpha);
+    for (const b of this.field.list) {
+      if (!b.broken) drawBarrier(g, b, this.gateColor(b.serial), rainbow(b.serial * 2 + 4));
+    }
+    for (const it of this.items.list) drawItem(g, it, this.skin, nowMs);
 
     if (this.phase !== "dead") {
-      drawRope(g, bx, this.balloonY, this.input.handleX, this.balloon.vx, this.input.held);
-      if (this.score.combo >= 3) drawAura(g, bx, this.balloonY);
-      drawSpeedLines(g, bx, this.balloonY, this.balloon.vx);
+      const bx = balloonRenderX(this.balloon, alpha);
+      const r = T.VISUAL_R * this.size;
+      drawRope(g, bx, this.balloonY, r, this.input.handleX, this.balloon.vx, this.input.held, this.vivid);
+      drawPowerAura(g, bx, this.balloonY, r, nowMs, {
+        combo: this.score.combo >= 3,
+        shield: this.shield,
+        magnet: this.magnetLeft > 0,
+        rocket: this.rocketGates > 0,
+      });
       // Dokunulmazlıkta balon yanıp söner — oyuncu korunduğunu görsün.
-      const blink = this.invuln > 0 ? 0.45 + 0.55 * Math.abs(Math.sin(nowMs / 90)) : 1;
-      if (blink < 1) g.globalAlpha = blink;
-      drawBalloon(g, bx, this.balloonY, this.skin);
+      if (this.invuln > 0) g.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(nowMs / 90));
+      drawBalloon(g, bx, this.balloonY, r, this.skin, this.balloon.vx, this.smashing);
       g.globalAlpha = 1;
     }
 
     this.particles.draw(g);
-    this.parallax.drawLayer(g, band, 2);
+    drawShouts(g, this.shouts, this.balloonY - 470);
 
-    if (this.phase === "play") this.drawHud(g);
+    if (this.phase === "play") {
+      // Arayüz sarsılmaz: skor her an okunabilir kalır.
+      g.setTransform(scale, 0, 0, scale, 0, 0);
+      drawHud(g, this.hudState(), nowMs);
+    }
 
     if (this.flash > 0) {
+      g.setTransform(scale, 0, 0, scale, 0, 0);
       g.fillStyle = `rgba(255,255,255,${this.flash * 0.75})`;
-      g.fillRect(-60, -60, WORLD_W + 120, this.worldH + 120);
+      g.fillRect(0, 0, WORLD_W, h);
     }
 
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
 
-  /** HUD canvas'a çizilir; dünya birimiyle ölçeklendiği için her cihazda aynı. */
-  private drawHud(g: CanvasRenderingContext2D): void {
-    // Skor, çentiğin/Dynamic Island'ın altında kalmamalı: safe-area kadar itilir.
-    const top = 96 + this.safeTop;
-
-    g.textAlign = "center";
-    g.fillStyle = "rgba(255,255,255,.95)";
-    g.font = "800 108px ui-rounded, 'Segoe UI', system-ui, sans-serif";
-    g.shadowColor = "rgba(10,22,40,.4)";
-    g.shadowBlur = 22;
-    g.fillText(String(this.score.points), WORLD_W / 2, top);
-    g.shadowBlur = 0;
-
-    const mult = comboMultiplier(this.score.combo);
-    if (mult > 1) {
-      g.fillStyle = "#FFC93C";
-      g.font = "700 40px ui-rounded, 'Segoe UI', system-ui, sans-serif";
-      g.fillText(`${t().combo.toUpperCase()} ×${mult}`, WORLD_W / 2, top + 54);
-    }
-
-    g.textAlign = "left";
-    g.fillStyle = "rgba(255,255,255,.7)";
-    g.font = "500 30px ui-monospace, Consolas, monospace";
-    const sky = bandName(bandIndex(this.score.passed)).toUpperCase();
-    const label = this.mode === "daily" ? `${t().dailyRun} · ${sky}` : sky;
-    g.fillText(label, 40, top - 40);
+  private hudState(): HudState {
+    const powers: HudState["powers"] = [];
+    if (this.shield) powers.push(["shield", 1]);
+    if (this.giantLeft > 0) powers.push(["giant", this.giantLeft / T.GIANT_TIME]);
+    if (this.rocketGates > 0) powers.push(["rocket", this.rocketGates / T.ROCKET_GATES]);
+    if (this.magnetLeft > 0) powers.push(["magnet", this.magnetLeft / T.MAGNET_TIME]);
+    if (this.slowLeft > 0) powers.push(["slow", this.slowLeft / T.SLOW_TIME]);
+    const sky = bandName(bandIndex(this.score.passed));
+    return {
+      top: this.safeTop,
+      points: this.score.points,
+      multiplier: comboMultiplier(this.score.combo),
+      label: this.mode === "daily" ? t().dailyRun : sky,
+      vivid: (this.vivid - T.VIVID_MIN) / (1 - T.VIVID_MIN),
+      powers,
+      skin: this.skin,
+    };
   }
 }

@@ -19,6 +19,12 @@ export interface Barrier {
   gapWidth: number;
   /** Skoru sayıldı mı? */
   scored: boolean;
+  /** Balon tarafından kırıldı mı? Kırık kapı çarpmaz ve çizilmez. */
+  broken: boolean;
+  /** Üretim sırası — renk seçimi için, ömrü boyunca değişmez. */
+  serial: number;
+  /** Damlası/gücü yerleştirildi mi? (ItemField) */
+  stocked: boolean;
   /** Havuzda boşta mı? */
   active: boolean;
 }
@@ -36,6 +42,7 @@ export class BarrierField {
   private pool: Barrier[] = [];
   private lastDir = 0;
   private dirRun = 0;
+  private serial = 0;
 
   constructor(private rng: Rng) {}
 
@@ -148,7 +155,7 @@ export class BarrierField {
       this.pool.pop() ??
       ({
         y: 0, gapCenter: 0, baseCenter: 0, amp: 0, phase: 0, age: 0,
-        gapWidth: 0, scored: false, active: false,
+        gapWidth: 0, scored: false, broken: false, stocked: false, serial: 0, active: false,
       } as Barrier);
     const c = clamp(center, lo, hi);
     b.y = y;
@@ -159,6 +166,9 @@ export class BarrierField {
     b.age = 0;
     b.gapWidth = gw;
     b.scored = false;
+    b.broken = false;
+    b.stocked = false;
+    b.serial = this.serial++;
     b.active = true;
     this.list.push(b);
   }

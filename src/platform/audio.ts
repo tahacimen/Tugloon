@@ -95,6 +95,29 @@ export class Audio {
     this.tone(f * 2, 0.14, "sine", 0.06);
   }
 
+  /** Renk damlası: her damlada bir nota yukarı, sonra başa döner. */
+  drop(n: number): void {
+    this.tone(PENTATONIC[n % PENTATONIC.length]! * 1.5, 0.12, "sine", 0.09);
+  }
+
+  /** Güç alındı: iki basamaklı yükseliş. */
+  power(): void {
+    this.tone(392, 0.3, "triangle", 0.12);
+    window.setTimeout(() => this.tone(784, 0.35, "triangle", 0.12), 90);
+  }
+
+  /** Kapı kırıldı: tok gümbürtü. */
+  smash(): void {
+    this.noise(0.35, 1400, 90, 0.4);
+    this.tone(62, 0.35, "sawtooth", 0.2);
+  }
+
+  /** Kalkan bir çarpmayı yuttu. */
+  shieldBreak(): void {
+    this.noise(0.2, 3000, 900, 0.14);
+    this.tone(294, 0.25, "sine", 0.12);
+  }
+
   /** Combo kaybı: alçalan yumuşak ton. */
   comboLost(): void {
     const ctx = this.ctx;

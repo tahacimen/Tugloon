@@ -33,6 +33,8 @@ export interface Stats {
   totalPerfects: number;
   longestCombo: number;
   bestBand: number;
+  /** Toplanan renk damlası. */
+  totalDrops: number;
 }
 
 /**
@@ -123,7 +125,7 @@ export function resetRunTrack(t: RunTrack): void {
 }
 
 export function createStats(): Stats {
-  return { games: 0, totalBarriers: 0, totalPerfects: 0, longestCombo: 0, bestBand: 0 };
+  return { games: 0, totalBarriers: 0, totalPerfects: 0, longestCombo: 0, bestBand: 0, totalDrops: 0 };
 }
 
 /**

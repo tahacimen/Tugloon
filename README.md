@@ -17,8 +17,8 @@ Türkçe ve İngilizce. Menüdeki **TR/EN** düğmesiyle anında değişir; seç
 **Masaüstündeki `Tugloon.html` dosyasına çift tıkla.** Hepsi bu — sunucu yok,
 Node yok, kurulum yok.
 
-Oyunun hiç dış varlığı olmadığı için (grafikler canvas'a çiziliyor, sesler
-WebAudio ile sentezleniyor) her şey tek bir 40 KB'lık HTML'e gömülebiliyor.
+Grafikler canvas'a çiziliyor, sesler WebAudio ile sentezleniyor. Tek dış dosya
+yazı tipi (Baloo 2, OFL) ve o da gömülüyor; her şey tek bir küçük HTML.
 Rekorlar ve rozetler `localStorage`'a kaydediliyor, `file://` üzerinde de çalışır.
 
 Yeniden üretmek için:
@@ -47,7 +47,7 @@ $env:Path = "C:\Program Files\nodejs;C:\Program Files\Git\cmd;" + $env:Path
 ```bash
 npm install
 npm run dev            # http://localhost:5173
-npm test               # başsız oynanış simülasyonu (52 kontrol)
+npm test               # başsız oynanış simülasyonu (77 kontrol)
 npm run probe          # ölçüm betiği — eşik kalibrasyonu için
 npm run build          # tsc --noEmit && vite build
 npm run android:sync   # build + native projeye kopyala
@@ -56,16 +56,16 @@ npm run android:open   # Android Studio'da aç
 
 ## Mimari
 
-Oyun motoru yok — TypeScript + Canvas 2D, Capacitor ile Android. Web çıktısı
-**~37 KB JS (13.5 KB gzip)**, sıfır görsel/ses asset'i: her şey kodla çiziliyor ve
-sentezleniyor.
+Oyun motoru yok — TypeScript + Canvas 2D, Capacitor ile Android. Görsel ve
+ses dosyası yok: her şey kodla çiziliyor ve sentezleniyor.
 
 ```
 src/
   core/      loop (sabit timestep) · input · rng
   game/      tuning · balloon · barriers · collision · scoring · world
-             badges · skins · daily
-  render/    bands · parallax · entities · particles
+             items (damlalar, güçler) · badges · skins · daily
+  render/    art (karakterler, adalar, kapılar) · bands · parallax
+             entities · hud · stage (menü sahnesi) · particles
   platform/  audio (WebAudio sentez) · haptics (Capacitor) · ads (AdMob) · storage
   i18n.ts    — TÜM görünen metin, TR + EN (mantık dosyaları metin tutmaz)
 tests/       sim.ts   — GDD §12 doğrulama listesinin çalıştırılabilir hali

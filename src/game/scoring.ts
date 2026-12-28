@@ -28,6 +28,15 @@ export function resetScore(s: Score): void {
 }
 
 /**
+ * Kırılarak geçilen bariyer (Dev Tugi, Roket): +1 puan, combo olduğu gibi kalır.
+ * Nişan alınmadığı için perfect sayılmaz ama oyuncunun serisi de cezalandırılmaz.
+ */
+export function registerSmash(s: Score): void {
+  s.passed++;
+  s.points++;
+}
+
+/**
  * Bir bariyer geçildiğinde çağrılır (GDD §6).
  *
  * Geçiş +1'dir. Balon gap merkezinin ±%22'si içindeyse "perfect": bonus puan

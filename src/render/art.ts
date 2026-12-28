@@ -1,0 +1,591 @@
+/**
+ * Ortak çizim takımı: karakterler, adalar, kapılar, simgeler.
+ *
+ * Hepsi kodla çizilir, görsel dosyası yoktur. Işık her yerde sol üstten gelir.
+ * Koordinatlar yereldir; çağıran taraf konum ve ölçek verir.
+ */
+import type { Skin } from "../game/skins";
+import type { PowerKind } from "../game/items";
+
+export type G = CanvasRenderingContext2D;
+type Paint = string | CanvasGradient;
+
+const TAU = Math.PI * 2;
+export const RAINBOW = ["#ff3d5e", "#ff9320", "#ffd92e", "#3ddc68", "#2fb4ff", "#a955ff"] as const;
+export const INK = "#2a1458";
+export const FONT = "'Baloo 2', ui-rounded, 'Segoe UI', system-ui, sans-serif";
+
+export function rainbow(i: number): string {
+  return RAINBOW[((i % 6) + 6) % 6]!;
+}
+
+export function lin(g: G, x0: number, y0: number, x1: number, y1: number, ...c: string[]): CanvasGradient {
+  const l = g.createLinearGradient(x0, y0, x1, y1);
+  c.forEach((k, i) => l.addColorStop(i / (c.length - 1), k));
+  return l;
+}
+
+function rad(g: G, x: number, y: number, r: number, ...c: string[]): CanvasGradient {
+  const l = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r * 1.15);
+  c.forEach((k, i) => l.addColorStop(i / (c.length - 1), k));
+  return l;
+}
+
+export function oval(g: G, x: number, y: number, a: number, b: number, f: Paint, rot = 0): void {
+  g.fillStyle = f;
+  g.beginPath();
+  g.ellipse(x, y, a, b, rot, 0, TAU);
+  g.fill();
+}
+
+export function box(g: G, x: number, y: number, w: number, h: number, r: number, f: Paint): void {
+  if (w <= 0) return;
+  const q = Math.min(r, w / 2, h / 2);
+  g.fillStyle = f;
+  g.beginPath();
+  g.moveTo(x + q, y);
+  g.arcTo(x + w, y, x + w, y + h, q);
+  g.arcTo(x + w, y + h, x, y + h, q);
+  g.arcTo(x, y + h, x, y, q);
+  g.arcTo(x, y, x + w, y, q);
+  g.fill();
+}
+
+function poly(g: G, f: Paint, ...p: number[]): void {
+  g.fillStyle = f;
+  g.beginPath();
+  for (let i = 0; i < p.length; i += 2) g.lineTo(p[i]!, p[i + 1]!);
+  g.closePath();
+  g.fill();
+}
+
+function stroke(g: G, x: number, y: number, r: number, a: number, b: number, c: string, w: number): void {
+  g.strokeStyle = c;
+  g.lineWidth = w;
+  g.lineCap = "round";
+  g.beginPath();
+  g.arc(x, y, r, a, b);
+  g.stroke();
+}
+
+export function at(g: G, x: number, y: number, s: number, draw: () => void): void {
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  draw();
+  g.restore();
+}
+
+/** Mor dış çizgili, şeker gibi yazı. Oyundaki bütün büyük yazılar bunu kullanır. */
+export function candyText(g: G, text: string, x: number, y: number, size: number, fill: string): void {
+  g.font = `800 ${size}px ${FONT}`;
+  g.lineJoin = "round";
+  g.strokeStyle = "#4a1c9c";
+  g.lineWidth = size * 0.24;
+  g.strokeText(text, x, y);
+  g.fillStyle = fill;
+  g.fillText(text, x, y);
+}
+
+export function star(g: G, x: number, y: number, r: number, f = "#ffd02e", edge = "#e08a00"): void {
+  const layer = (k: number, dy: number, c: string): void => {
+    g.fillStyle = c;
+    g.strokeStyle = c;
+    g.lineJoin = "round";
+    g.lineWidth = r * 0.28;
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const q = (i % 2 ? 0.5 : 0.95) * r * k;
+      g.lineTo(x + Math.cos(a) * q, y + dy + Math.sin(a) * q);
+    }
+    g.closePath();
+    g.fill();
+    g.stroke();
+  };
+  layer(1, r * 0.14, edge);
+  layer(1, 0, f);
+  layer(0.6, -r * 0.05, "#fff5");
+}
+
+export function cloud(g: G, x: number, y: number, s: number, top = "#fff", bottom = "#d3ecff"): void {
+  const puffs = [[-95, 8, 48], [-42, -24, 62], [30, -34, 72], [92, 2, 52]] as const;
+  at(g, x, y, s, () => {
+    g.fillStyle = bottom;
+    g.beginPath();
+    for (const [a, b, r] of puffs) {
+      g.moveTo(a + r, b);
+      g.arc(a, b, r, 0, TAU);
+    }
+    g.rect(-95, 8, 190, 48);
+    g.fill();
+    g.save();
+    g.clip();
+    g.fillStyle = top;
+    g.beginPath();
+    for (const [a, b, r] of puffs) {
+      g.moveTo(a + r, b - 16);
+      g.arc(a - 5, b - 16, r, 0, TAU);
+    }
+    g.fill();
+    g.restore();
+  });
+}
+
+export function drop(g: G, x: number, y: number, r: number, c: string): void {
+  const shape = (k: number, f: string): void => {
+    g.fillStyle = f;
+    g.beginPath();
+    g.moveTo(x, y - r * 1.5 * k);
+    g.bezierCurveTo(x + r * 0.5 * k, y - r * 0.75 * k, x + r * k, y - r * 0.2 * k, x + r * k, y + r * 0.3 * k);
+    g.arc(x, y + r * 0.3 * k, r * k, 0, Math.PI);
+    g.bezierCurveTo(x - r * k, y - r * 0.2 * k, x - r * 0.5 * k, y - r * 0.75 * k, x, y - r * 1.5 * k);
+    g.fill();
+  };
+  shape(1.2, "#fff");
+  shape(1, c);
+  oval(g, x + r * 0.2, y + r * 0.55, r * 0.55, r * 0.45, "#0002");
+  oval(g, x - r * 0.38, y + r * 0.05, r * 0.18, r * 0.34, "#fffd", 0.3);
+}
+
+// ---------------------------------------------------------------- karakterler
+
+export interface Pose {
+  tilt?: number;
+  /** Göz bebeği yönü, -1..1. */
+  look?: number;
+  mood?: "smile" | "happy" | "ouch";
+}
+
+/** Tugi: pilot gözlüklü balon. r = gövde yarıçapı. */
+export function tugi(g: G, x: number, y: number, r: number, skin: Skin, pose: Pose = {}): void {
+  const body = (): void => {
+    g.beginPath();
+    g.moveTo(0, -53);
+    g.bezierCurveTo(36, -53, 51, -28, 49, -2);
+    g.bezierCurveTo(47, 27, 21, 46, 0, 55);
+    g.bezierCurveTo(-21, 46, -47, 27, -49, -2);
+    g.bezierCurveTo(-51, -28, -36, -53, 0, -53);
+  };
+  const look = (pose.look ?? 0) * 4;
+
+  at(g, x, y, r / 50, () => {
+    g.rotate(pose.tilt ?? 0);
+    poly(g, skin.knot, -9, 50, 9, 50, 14, 63, -14, 63);
+    g.fillStyle = rad(g, 0, 0, 54, skin.inner, skin.mid, skin.outer);
+    body();
+    g.fill();
+
+    g.save();
+    body();
+    g.clip();
+    stroke(g, -4, -6, 48, 0.1, 1.5, "#ffffff40", 5);
+    box(g, -60, -34, 120, 9, 0, "#7a3a12");
+    g.restore();
+
+    oval(g, -25, -36, 8, 12, skin.gloss, 0.75);
+    for (const s of [-1, 1]) {
+      // Gözlük
+      oval(g, s * 15, -31, 15, 13, "#ffbd1f");
+      oval(g, s * 15, -31, 11, 9.5, lin(g, 0, -40, 0, -20, "#dffbff", "#2fc0ff"));
+      oval(g, s * 15 - 4, -34, 3, 3.6, "#fff");
+      // Göz
+      if (pose.mood === "happy") {
+        stroke(g, s * 16, 2, 7, Math.PI, TAU, "#3a0d34", 4.5);
+      } else {
+        oval(g, s * 16, -1, 10.5, 13, "#fff");
+        oval(g, s * 16 + look, 1, 6.6, 8.6, "#3a0d34");
+        oval(g, s * 16 + look - 2.2, -2.4, 2.5, 3, "#fff");
+      }
+      oval(g, s * 30, 13, 7, 4.6, "#ffffff4d");
+    }
+    if (pose.mood === "ouch") {
+      oval(g, 0, 20, 5, 7, "#6d0c30");
+    } else {
+      g.fillStyle = "#6d0c30";
+      g.beginPath();
+      g.arc(0, 13, 10, 0, Math.PI);
+      g.closePath();
+      g.fill();
+      oval(g, 0, 20, 5.5, 3, "#ff8aa5");
+    }
+  });
+}
+
+/** Mina: ipin ucunu tutan çocuk. Eli yerel (54, -8) noktasındadır. */
+export function mina(g: G, x: number, y: number, s: number): void {
+  at(g, x, y, s, () => {
+    oval(g, 0, 152, 52, 9, "#0002");
+    box(g, -22, 92, 17, 56, 8, "#7a4bff");
+    box(g, 6, 92, 17, 56, 8, "#6538e0");
+    box(g, -28, 138, 26, 15, 7, "#ff3d81");
+    box(g, 3, 138, 26, 15, 7, "#d91d62");
+    g.strokeStyle = "#f0a878";
+    g.lineWidth = 14;
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(24, 46);
+    g.quadraticCurveTo(52, 30, 54, -8);
+    g.moveTo(-24, 48);
+    g.quadraticCurveTo(-46, 66, -40, 88);
+    g.stroke();
+    g.fillStyle = lin(g, -34, 0, 34, 0, "#ffe04d", "#ffae12");
+    g.beginPath();
+    g.moveTo(-22, 32);
+    g.lineTo(22, 32);
+    g.quadraticCurveTo(30, 70, 42, 104);
+    g.quadraticCurveTo(0, 116, -42, 104);
+    g.quadraticCurveTo(-30, 70, -22, 32);
+    g.fill();
+    oval(g, -46, 6, 17, 24, "#5a2413", 0.3);
+    oval(g, 46, 6, 17, 24, "#431709", -0.3);
+    oval(g, 0, -12, 46, 45, "#6b2c17");
+    oval(g, 0, -3, 38, 37, lin(g, -30, -30, 30, 30, "#ffd0a3", "#f3a877"));
+    g.fillStyle = "#6b2c17";
+    g.beginPath();
+    g.moveTo(-41, -6);
+    g.quadraticCurveTo(-30, -50, 4, -46);
+    g.quadraticCurveTo(40, -44, 41, -6);
+    g.quadraticCurveTo(22, -14, 8, -30);
+    g.quadraticCurveTo(-10, -10, -41, -6);
+    g.fill();
+    oval(g, -40, -14, 9, 9, "#ff3d81");
+    oval(g, 40, -14, 9, 9, "#ff3d81");
+    for (const k of [-1, 1]) {
+      oval(g, k * 14, 3, 6, 8, "#3a1530");
+      oval(g, k * 14 - 2, 0, 2.2, 2.6, "#fff");
+      oval(g, k * 24, 15, 7, 4, "#ff7d7d99");
+    }
+    g.fillStyle = "#a3203f";
+    g.beginPath();
+    g.arc(0, 14, 9, 0, Math.PI);
+    g.closePath();
+    g.fill();
+  });
+}
+
+/** Gümbür: küskün fırtına bulutu. */
+export function gumbur(g: G, x: number, y: number, s: number, happy = false): void {
+  at(g, x, y, s, () => {
+    if (!happy) {
+      for (const k of [-60, 20, 80]) {
+        poly(g, "#ffd92e", k, 50, k + 24, 50, k + 12, 76, k + 26, 76, k - 12, 122, k - 1, 88, k - 14, 88);
+      }
+    }
+    cloud(g, 0, 0, 1.25, happy ? "#fff" : "#8d7bd8", happy ? "#ffc4e6" : "#4a3a96");
+    if (!happy) {
+      poly(g, "#241352", -62, -38, -14, -20, -16, -12, -62, -28);
+      poly(g, "#241352", 62, -38, 14, -20, 16, -12, 62, -28);
+    }
+    for (const k of [-1, 1]) {
+      if (happy) {
+        stroke(g, k * 32, 0, 13, Math.PI, TAU, "#241352", 8);
+      } else {
+        oval(g, k * 34, -2, 17, 17, "#fff");
+        oval(g, k * 31, 2, 9, 10, "#241352");
+        oval(g, k * 31 - 3, -2, 3, 3, "#fff");
+      }
+      oval(g, k * 66, 20, 14, 8, happy ? "#ff7bb0" : "#c06be0");
+    }
+    stroke(g, 0, happy ? 14 : 42, 18, happy ? 0.2 : Math.PI * 1.15, happy ? Math.PI - 0.2 : Math.PI * 1.85, "#241352", 8);
+  });
+}
+
+// --------------------------------------------------------------------- kapılar
+
+/** Kapı renkleri: açık, orta, koyu. Bantlar buradan indeksle seçer. */
+export const GATE_COLORS = [
+  ["#ff9be0", "#e83fb4", "#9b1684"],
+  ["#c9a1ff", "#8748f2", "#4a1cae"],
+  ["#ffbf7a", "#ff7a2b", "#b83c05"],
+  ["#7ff0e0", "#12c3b4", "#06786f"],
+] as const;
+
+/** Kapının tek kolu. Uç başlığının iç kenarı tam `x + w` ya da `x`'te biter. */
+export function gateBeam(g: G, x: number, y: number, w: number, h: number, color: number, capLeft: boolean, gem: string): void {
+  if (w <= 0) return;
+  const [a, b, c] = GATE_COLORS[color]!;
+  const r = h * 0.42;
+  box(g, x, y + 9, w, h, r, "#1c0a4a33");
+  box(g, x, y, w, h, r, c);
+  g.save();
+  g.beginPath();
+  g.rect(x, y, w, h * 0.84);
+  g.clip();
+  box(g, x, y, w, h * 0.84, r, lin(g, 0, y, 0, y + h, a, b));
+  g.fillStyle = "#ffffff38";
+  g.beginPath();
+  for (let m = Math.ceil((x - 60) / 88) * 88; m < x + w; m += 88) {
+    g.moveTo(m + 26, y);
+    g.lineTo(m + 56, y);
+    g.lineTo(m + 30, y + h);
+    g.lineTo(m, y + h);
+  }
+  g.fill();
+  g.restore();
+  box(g, x + 18, y + h * 0.11, w - 36, h * 0.13, 6, "#ffffff8c");
+
+  const cw = 46;
+  const cx = capLeft ? x : x + w - cw;
+  box(g, cx, y - 9, cw, h + 20, 20, "#c26a00");
+  box(g, cx, y - 9, cw, h + 12, 20, lin(g, cx, 0, cx + cw, 0, "#fff0a0", "#ffc21a", "#f39a00"));
+  oval(g, cx + cw / 2, y + h / 2 - 3, 12, 15, "#fff");
+  oval(g, cx + cw / 2, y + h / 2 - 3, 9, 12, gem);
+  oval(g, cx + cw / 2 - 3, y + h / 2 - 7, 2.5, 3.5, "#fffc");
+}
+
+// -------------------------------------------------------------------- simgeler
+
+/** Güç simgesi, yarıçap 50. */
+export function powerIcon(g: G, kind: PowerKind, skin: Skin): void {
+  const disc = (a: string, b: string, c: string): void => {
+    oval(g, 0, 0, 50, 50, "#fff");
+    oval(g, 0, 0, 43, 43, rad(g, 0, 0, 43, a, b, c));
+  };
+  switch (kind) {
+    case "shield":
+      disc("#c9fbff", "#2fc0ff", "#0a6fe0");
+      g.fillStyle = "#fff";
+      g.beginPath();
+      g.moveTo(0, -28);
+      g.quadraticCurveTo(14, -18, 25, -18);
+      g.quadraticCurveTo(26, 14, 0, 29);
+      g.quadraticCurveTo(-26, 14, -25, -18);
+      g.quadraticCurveTo(-14, -18, 0, -28);
+      g.fill();
+      break;
+    case "magnet":
+      disc("#fff3a0", "#ffc21a", "#f08a00");
+      g.lineCap = "butt";
+      g.strokeStyle = "#f0204e";
+      g.lineWidth = 15;
+      g.beginPath();
+      g.moveTo(-17, -22);
+      g.lineTo(-17, 2);
+      g.arc(0, 2, 17, Math.PI, 0, true);
+      g.lineTo(17, -22);
+      g.stroke();
+      for (const s of [-1, 1]) box(g, s * 17 - 7.5, -25, 15, 12, 1, "#fff");
+      break;
+    case "slow":
+      disc("#d9ffb8", "#58d64a", "#128a3a");
+      poly(g, "#fff", -18, -22, 18, -22, 0, 0);
+      poly(g, "#fff", 0, 0, 18, 22, -18, 22);
+      poly(g, "#ff9320", -11, -14, 11, -14, 0, 0);
+      poly(g, "#ff9320", 0, 10, 12, 20, -12, 20);
+      box(g, -22, -29, 44, 9, 4, "#8a4a1c");
+      box(g, -22, 20, 44, 9, 4, "#8a4a1c");
+      break;
+    case "rocket":
+      disc("#ffc9f0", "#d94bff", "#7a14c8");
+      g.save();
+      g.rotate(0.5);
+      poly(g, "#ffd92e", -9, 20, 9, 20, 0, 38);
+      poly(g, "#ff3d5e", -20, 20, -8, 0, 8, 0, 20, 20);
+      oval(g, 0, -4, 12, 27, "#fff");
+      oval(g, 0, -9, 6, 6, "#2fb4ff");
+      g.restore();
+      break;
+    case "giant":
+      disc("#fff0a0", "#ff8a2b", "#e0301e");
+      tugi(g, 0, 1, 25, skin);
+      for (const k of [-1, 1]) poly(g, "#fff", k * 38, 0, k * 28, -9, k * 28, 9);
+      break;
+  }
+}
+
+// ---------------------------------------------------------------------- adalar
+
+const tree = (g: G, x: number, y: number, s: number, a = "#5ee06b", b = "#129a4e"): void =>
+  at(g, x, y, s, () => {
+    box(g, -7, -40, 14, 44, 5, "#9a5524");
+    oval(g, -2, -62, 38, 38, b);
+    oval(g, -7, -69, 31, 30, a);
+    oval(g, -16, -80, 9, 7, "#fff6");
+    for (const [p, q] of [[8, -56], [-20, -56], [2, -82]] as const) oval(g, p, q, 5, 5, "#ff3d5e");
+  });
+
+/** Ada gövdesi: üst yüzey y=0'da. */
+const rock = (g: G, a: string, b: string): void => {
+  g.fillStyle = lin(g, -200, 0, 200, 0, "#c78cff", "#7a3fd0");
+  g.beginPath();
+  g.moveTo(-205, 6);
+  g.bezierCurveTo(-180, 90, -120, 80, -95, 140);
+  g.bezierCurveTo(-70, 190, -30, 170, -5, 235);
+  g.bezierCurveTo(30, 180, 70, 190, 95, 125);
+  g.bezierCurveTo(125, 80, 185, 85, 205, 6);
+  g.fill();
+  poly(g, "#5a27aa66", 10, 20, 205, 6, 170, 72, 110, 95, 80, 160, 20, 195);
+  poly(g, "#ffffff30", -150, 40, -90, 40, -70, 110, -90, 130);
+  oval(g, 0, 8, 212, 40, b);
+  oval(g, 0, 0, 212, 38, a);
+  oval(g, -60, -9, 110, 13, "#ffffff40");
+};
+
+const house = (g: G, x: number, y: number, s: number, wall: string, roof: string): void =>
+  at(g, x, y, s, () => {
+    box(g, -34, -54, 68, 56, 6, wall);
+    box(g, 8, -54, 26, 56, 6, "#0001");
+    poly(g, roof, -44, -50, 0, -96, 44, -50);
+    poly(g, "#0002", 2, -50, 0, -96, 44, -50);
+    box(g, -9, -28, 18, 30, 9, "#7a3a12");
+    oval(g, -20, -32, 7, 8, "#fff3a0");
+    oval(g, 20, -32, 7, 8, "#fff3a0");
+  });
+
+const mill = (g: G, x: number, y: number, s: number): void =>
+  at(g, x, y, s, () => {
+    poly(g, "#e8d4ff", -34, 0, -22, -104, 22, -104, 34, 0);
+    poly(g, "#b795e8", 6, 0, 4, -104, 22, -104, 34, 0);
+    poly(g, "#ff3d81", -32, -100, 0, -148, 32, -100);
+    poly(g, "#c4094e", 4, -100, 0, -148, 32, -100);
+    box(g, -11, -34, 22, 36, 11, "#7a3a12");
+    oval(g, -6, -68, 9, 9, "#fff3a0");
+    g.save();
+    g.translate(0, -108);
+    g.rotate(0.4);
+    for (let i = 0; i < 4; i++) {
+      g.rotate(Math.PI / 2);
+      box(g, -3, 0, 6, 72, 2, "#8a4a1c");
+      box(g, 3, 16, 20, 56, 4, i % 2 ? "#ffd02e" : "#fff");
+    }
+    g.restore();
+    oval(g, 0, -108, 8, 8, "#ff9320");
+  });
+
+const flower = (g: G, x: number, y: number, c: string): void => {
+  for (let i = 0; i < 5; i++) {
+    oval(g, x + Math.cos((i * TAU) / 5) * 7, y + Math.sin((i * TAU) / 5) * 6, 5, 5, c);
+  }
+  oval(g, x, y, 4.5, 4.5, "#ffd92e");
+};
+
+/** Bant başına bir ada. Sıra BANDS ile aynıdır. Merkez (0,0), kutu ±230 × -250..245. */
+export const ISLANDS: ReadonlyArray<(g: G) => void> = [
+  // Sabah Bahçesi
+  (g) => {
+    box(g, 70, 14, 46, 150, 23, lin(g, 0, 14, 0, 164, "#8cf1ff", "#2fb4ffcc"));
+    rock(g, "#7bea55", "#28b04b");
+    tree(g, -140, -4, 1.15);
+    house(g, -62, 2, 1, "#fff3dc", "#ff7a2b");
+    mill(g, 40, 2, 1.05);
+    tree(g, 138, 0, 1);
+    [-170, -100, 0, 95, 170].forEach((x, i) => flower(g, x, 12 + (i % 2) * 8, rainbow(i)));
+  },
+  // Altın Çarşı
+  (g) => {
+    rock(g, "#ffd257", "#e88a14");
+    const dome = (x: number, s: number, c: string, d: string): void =>
+      at(g, x, 0, s, () => {
+        box(g, -38, -70, 76, 74, 6, "#ffe9c4");
+        box(g, 8, -70, 30, 74, 6, "#f2b978");
+        oval(g, 0, -74, 42, 40, d);
+        oval(g, -5, -78, 34, 33, c);
+        box(g, -3, -136, 6, 28, 2, "#c26a00");
+        star(g, 0, -140, 11);
+        box(g, -14, -40, 28, 44, 14, "#8b2b52");
+      });
+    dome(-110, 0.9, "#2fd3c4", "#0a8f8a");
+    dome(105, 0.95, "#ff5b9a", "#c4094e");
+    dome(0, 1.35, "#ff9320", "#cf5400");
+    for (const x of [-60, 55]) {
+      for (let k = -2; k < 2; k++) box(g, x + k * 15, -22, 15, 20, 3, k % 2 ? "#fff" : "#ff3d5e");
+      box(g, x - 28, 0, 56, 14, 4, "#a85a1f");
+    }
+  },
+  // Fener Vadisi
+  (g) => {
+    rock(g, "#b46cff", "#6a2cd0");
+    tree(g, -135, 0, 1.35, "#ff8de0", "#c23aa8");
+    tree(g, 140, 0, 1.2, "#ff8de0", "#c23aa8");
+    house(g, 0, 2, 1.5, "#ffe4fb", "#5b2be0");
+    for (const x of [-90, -55, 70, 100]) {
+      box(g, x - 2, -62, 4, 64, 2, "#4a1cae");
+      oval(g, x, -66, 25, 27, "#ffd02e44");
+      oval(g, x, -66, 13, 16, "#ffb21a");
+      oval(g, x - 3, -70, 5, 7, "#fff6b8");
+    }
+  },
+  // Yıldız Limanı
+  (g) => {
+    rock(g, "#38c6d9", "#0d7fae");
+    at(g, 20, 2, 1.25, () => {
+      poly(g, "#fff", -26, 0, -17, -118, 17, -118, 26, 0);
+      poly(g, "#ff3d5e", -23, -36, -20, -70, 20, -70, 23, -36);
+      poly(g, "#0b2a7a33", 4, 0, 3, -118, 17, -118, 26, 0);
+      box(g, -22, -126, 44, 9, 4, "#26449c");
+      box(g, -13, -150, 26, 26, 5, "#ffe45c");
+      poly(g, "#ff3d5e", -20, -148, 0, -172, 20, -148);
+      poly(g, "#fff3a055", 12, -144, 150, -190, 150, -100, 12, -130);
+    });
+    house(g, -105, 2, 1, "#d8f3ff", "#ff7a2b");
+    at(g, -165, 22, 0.8, () => {
+      poly(g, "#8a4a1c", -40, -10, 40, -10, 26, 14, -28, 14);
+      poly(g, "#fff", -2, -14, -2, -74, 34, -18);
+      poly(g, "#ffd02e", -6, -14, -6, -60, -30, -18);
+    });
+  },
+  // Aurora Sarayı
+  (g) => {
+    rock(g, "#4be8b4", "#109a90");
+    const crystal = (x: number, w: number, h: number, a: string, b: string): void => {
+      poly(g, a, x - w, 0, x - w * 0.8, -h * 0.7, x, -h, x, 4);
+      poly(g, b, x, 4, x, -h, x + w * 0.8, -h * 0.7, x + w, 0);
+      poly(g, "#fff9", x - w * 0.35, -8, x - w * 0.3, -h * 0.62, x - w * 0.05, -h * 0.8, x - w * 0.05, -8);
+    };
+    crystal(-120, 28, 95, "#9bf6ff", "#3aa8ff");
+    crystal(125, 30, 110, "#ffc1f4", "#e04fd0");
+    crystal(-58, 34, 150, "#c5a8ff", "#7a4bff");
+    crystal(62, 34, 160, "#8dffd9", "#17bfa5");
+    crystal(0, 46, 215, "#fff0a8", "#ff9fd6");
+    star(g, 0, -220, 17);
+    box(g, -15, -46, 30, 50, 15, "#5a1c8c");
+  },
+];
+
+// ------------------------------------------------------------------- sprite'lar
+
+/** Renkli ve solgun kopya. Renk seviyesi ikisi arasında karıştırılarak çizilir. */
+export interface Sprite {
+  color: HTMLCanvasElement;
+  gray: HTMLCanvasElement;
+}
+
+/** Karmaşık çizimleri bir kez belleğe alır; oyun döngüsünde sadece drawImage kalır. */
+export function makeSprite(w: number, h: number, draw: (g: G) => void): Sprite {
+  const make = (): [HTMLCanvasElement, G] => {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw new Error("Canvas 2D bağlamı alınamadı.");
+    return [c, ctx];
+  };
+  const [color, cg] = make();
+  draw(cg);
+  const img = cg.getImageData(0, 0, w, h);
+  const p = img.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const l = p[i]! * 0.35 + p[i + 1]! * 0.5 + p[i + 2]! * 0.15;
+    p[i] = l * 0.72 + 45;
+    p[i + 1] = l * 0.74 + 50;
+    p[i + 2] = l * 0.76 + 68;
+  }
+  const [gray, gg] = make();
+  gg.putImageData(img, 0, 0);
+  return { color, gray };
+}
+
+export function drawSprite(g: G, s: Sprite, x: number, y: number, w: number, vivid: number, alpha: number): void {
+  const h = (w * s.color.height) / s.color.width;
+  if (vivid > 0.98) {
+    g.globalAlpha = alpha;
+    g.drawImage(s.color, x, y, w, h);
+  } else {
+    g.globalAlpha = alpha;
+    g.drawImage(s.gray, x, y, w, h);
+    g.globalAlpha = alpha * vivid;
+    g.drawImage(s.color, x, y, w, h);
+  }
+  g.globalAlpha = 1;
+}

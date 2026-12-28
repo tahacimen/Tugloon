@@ -21,6 +21,8 @@ type BadgeId = (typeof BADGE_IDS)[number];
 const SKIN_IDS = ["mercan", "deniz", "lavanta", "altin", "aurora"] as const;
 type SkinId = (typeof SKIN_IDS)[number];
 
+type PowerId = "shield" | "magnet" | "slow" | "rocket" | "giant";
+
 interface Strings {
   // menü / butonlar
   play: string;
@@ -34,6 +36,9 @@ interface Strings {
   sound: string;
   vibration: string;
   language: string;
+  shake: string;
+  on: string;
+  off: string;
   settings: string;
   privacy: string;
 
@@ -82,6 +87,11 @@ interface Strings {
   hold: string;
   drag: string;
   dailyRun: string;
+  /** 3 / 6 / 10 combo. */
+  cheers: readonly [string, string, string];
+  colorsBack: string;
+  totalDrops: string;
+  powerName: Record<PowerId, string>;
 
   // gruplar, bantlar, rozetler, balonlar, aylar
   groups: Record<"irtifa" | "ustalik" | "cesaret" | "yolculuk", string>;
@@ -108,6 +118,9 @@ const TR: Strings = {
   sound: "Ses",
   vibration: "Titreşim",
   language: "Dil",
+  shake: "Ekran sarsıntısı",
+  on: "Açık",
+  off: "Kapalı",
   settings: "Ayarlar",
   privacy: "Gizlilik",
 
@@ -121,8 +134,8 @@ const TR: Strings = {
   gameOver: "Bitti",
   hitWall: "Duvara çarptın.",
   hitBarrier: "Bariyere çarptın.",
-  taglineFirst: "Balonu değil, ipin ucunu tutuyorsun. Aradaki gecikme oyunun tamamı.",
-  taglineReturn: "İpin ucundan tut, salla, boşluktan geç.",
+  taglineFirst: "Gümbür renkleri yuttu! Tugi'yi ipinden çek, damlaları topla.",
+  taglineReturn: "İpi çek, damlaları topla, renkleri geri getir.",
 
   record: "Rekor",
   bestCombo: "En iyi combo",
@@ -149,7 +162,17 @@ const TR: Strings = {
 
   hold: "Basılı tut",
   drag: "Sürükle",
-  dailyRun: "GÜNÜN KOŞUSU",
+  dailyRun: "Günün Koşusu",
+  cheers: ["Süper!", "Harika!", "Efsane!"],
+  colorsBack: "Renkler döndü!",
+  totalDrops: "Toplanan damla",
+  powerName: {
+    shield: "Kalkan!",
+    magnet: "Mıknatıs!",
+    slow: "Kum saati!",
+    rocket: "Roket!",
+    giant: "Dev Tugi!",
+  },
 
   groups: {
     irtifa: "İrtifa",
@@ -157,7 +180,7 @@ const TR: Strings = {
     cesaret: "Cesaret",
     yolculuk: "Yolculuk",
   },
-  bands: ["Sabah", "Altın saat", "Alacakaranlık", "Gece", "Aurora"],
+  bands: ["Sabah Bahçesi", "Altın Çarşı", "Fener Vadisi", "Yıldız Limanı", "Aurora Sarayı"],
   badgeName: {
     "altin-saat": "Altın Saat",
     alacakaranlik: "Alacakaranlık",
@@ -221,6 +244,9 @@ const EN: Strings = {
   sound: "Sound",
   vibration: "Vibration",
   language: "Language",
+  shake: "Screen shake",
+  on: "On",
+  off: "Off",
   settings: "Settings",
   privacy: "Privacy",
 
@@ -234,8 +260,8 @@ const EN: Strings = {
   gameOver: "Game over",
   hitWall: "You hit the wall.",
   hitBarrier: "You hit a barrier.",
-  taglineFirst: "You hold the end of the string, not the balloon. The delay between is the whole game.",
-  taglineReturn: "Hold the string, swing, slip through the gap.",
+  taglineFirst: "Rumble swallowed the colors! Pull Tugi by the string and collect the drops.",
+  taglineReturn: "Pull the string, grab the drops, bring the colors back.",
 
   record: "Best",
   bestCombo: "Best combo",
@@ -262,7 +288,17 @@ const EN: Strings = {
 
   hold: "Hold",
   drag: "Drag",
-  dailyRun: "DAILY RUN",
+  dailyRun: "Daily Run",
+  cheers: ["Super!", "Amazing!", "Legendary!"],
+  colorsBack: "Colors are back!",
+  totalDrops: "Drops collected",
+  powerName: {
+    shield: "Shield!",
+    magnet: "Magnet!",
+    slow: "Hourglass!",
+    rocket: "Rocket!",
+    giant: "Giant Tugi!",
+  },
 
   groups: {
     irtifa: "Altitude",
@@ -270,7 +306,7 @@ const EN: Strings = {
     cesaret: "Courage",
     yolculuk: "Journey",
   },
-  bands: ["Morning", "Golden hour", "Twilight", "Night", "Aurora"],
+  bands: ["Morning Garden", "Golden Bazaar", "Lantern Valley", "Star Harbor", "Aurora Palace"],
   badgeName: {
     "altin-saat": "Golden Hour",
     alacakaranlik: "Twilight",
@@ -366,6 +402,10 @@ export function badgeName(id: string): string {
 
 export function badgeHint(id: string): string {
   return (DICT[current].badgeHint as Record<string, string>)[id] ?? "";
+}
+
+export function powerName(id: PowerId): string {
+  return DICT[current].powerName[id];
 }
 
 export function skinName(id: string): string {

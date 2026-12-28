@@ -107,6 +107,36 @@ export const T = {
   /** Cihaz piksel oranı tavanı. 3× ekranlarda gereksiz piksel doldurulmaz. */
   DPR_MAX: 2,
 
+  // -------------------------------------------------------- damlalar ve güçler
+  /** Balonun ÇİZİLEN yarıçapı (DB). Çarpışma HIT_R'dir; fark affedicilik payıdır. */
+  VISUAL_R: 58,
+  /** Damla toplama mesafesi (DB), balon merkezinden. */
+  REACH: 96,
+  /** İlk güç kaçıncı kapıdan önce çıkar, sonra kaç kapıda bir (en az / en çok). */
+  POWER_FIRST: 4,
+  POWER_EVERY_MIN: 8,
+  POWER_EVERY_MAX: 12,
+  /** Güç süreleri (s). Kalkan süresizdir, bir çarpmada biter. */
+  GIANT_TIME: 5,
+  MAGNET_TIME: 8,
+  SLOW_TIME: 5,
+  /** Kum saatinde dünya hızı çarpanı; balonun kendi hızı değişmez. */
+  SLOW_FACTOR: 0.6,
+  /** Roket kaç kapı kırar ve dünyayı kaç kat hızlandırır. */
+  ROCKET_GATES: 3,
+  ROCKET_FACTOR: 2.2,
+  /** Dev Tugi'nin boy çarpanı. */
+  GIANT_SIZE: 2.3,
+  /** Mıknatıs menzili (DB). */
+  MAGNET_R: 420,
+  /** Güç bitince ya da kalkan kırılınca tanınan dokunulmazlık (s). */
+  POWER_GRACE: 1,
+  /** Yeni dünyaya solgun girilir; bu kadar damla renkleri tamamen geri getirir. */
+  VIVID_MIN: 0.45,
+  VIVID_DROPS: 16,
+  /** Renkler tamamlanınca verilen puan. */
+  VIVID_BONUS: 5,
+
   // ---------------------------------------------------------- reklam / devam
   /** Ödüllü "devam et" ancak bu kadar bariyer geçildiyse önerilir (yoksa değmez). */
   REVIVE_MIN_PASS: 5,

@@ -1,166 +1,107 @@
 import type { Barrier } from "../game/barriers";
+import type { Item } from "../game/items";
 import type { Skin } from "../game/skins";
 import { T, WORLD_W } from "../game/tuning";
-import { type Band, css } from "./bands";
+import { type G, at, drop, gateBeam, oval, powerIcon, rainbow, tugi } from "./art";
+import { mixRGB, css } from "./bands";
 
-/** Bulut şeridi: koyu gövde + kenarlarda beyaz pufları. Puflar çarpışmasızdır. */
-export function drawBarrier(g: CanvasRenderingContext2D, b: Barrier, band: Band): void {
-  const gapLeft = b.gapCenter - b.gapWidth / 2;
-  const gapRight = b.gapCenter + b.gapWidth / 2;
-  const midY = b.y + T.THICKNESS / 2;
-  const overhang = 80;
+/** Kapının çizilen kalınlığı. Çarpışma T.THICKNESS'tir; fark affedicilik payıdır. */
+const GATE_H = 62;
 
-  // Pufları önce çiz — gövdenin altında kalsınlar.
-  g.fillStyle = css(band.puff, 0.85);
-  drawPuffs(g, -overhang, gapLeft, midY);
-  drawPuffs(g, gapRight, WORLD_W + overhang, midY);
-
-  g.fillStyle = css(band.barrier);
-  roundRect(g, -overhang, b.y, gapLeft + overhang, T.THICKNESS, T.THICKNESS / 2);
-  roundRect(g, gapRight, b.y, WORLD_W + overhang - gapRight, T.THICKNESS, T.THICKNESS / 2);
-
-  // Gap kenarlarını vurgula — oyuncunun nişan aldığı iki nokta.
-  g.fillStyle = "rgba(255,255,255,.55)";
-  g.beginPath();
-  g.arc(gapLeft, midY, 7, 0, Math.PI * 2);
-  g.fill();
-  g.beginPath();
-  g.arc(gapRight, midY, 7, 0, Math.PI * 2);
-  g.fill();
+/** Kapı: iki kol ve boşluğun iki yanında altın başlık. */
+export function drawBarrier(g: G, b: Barrier, color: number, gem: string): void {
+  const left = b.gapCenter - b.gapWidth / 2;
+  const right = b.gapCenter + b.gapWidth / 2;
+  const y = b.y + (T.THICKNESS - GATE_H) / 2;
+  const over = 80;
+  gateBeam(g, -over, y, left + over, GATE_H, color, false, gem);
+  gateBeam(g, right, y, WORLD_W + over - right, GATE_H, color, true, gem);
 }
 
-function drawPuffs(g: CanvasRenderingContext2D, x0: number, x1: number, y: number): void {
-  for (let x = x0 + 34; x < x1; x += 62) {
-    g.beginPath();
-    g.arc(x, y, 26, 0, Math.PI * 2);
-    g.fill();
+export function drawItem(g: G, it: Item, skin: Skin, nowMs: number): void {
+  if (it.y < -120) return;
+  if (it.power) {
+    at(g, it.x, it.y, 1.15 + Math.sin(nowMs / 170) * 0.07, () => powerIcon(g, it.power!, skin));
+    return;
   }
+  oval(g, it.x, it.y, 48, 48, "#ffffff40");
+  drop(g, it.x, it.y + Math.sin(nowMs / 240 + it.color) * 5, 25, rainbow(it.color));
 }
 
-/** İp: gevşekken düz, gerginken kesikli. Hıza göre hafifçe geriye yaylanır. */
+/** Gökkuşağı ipi: altı ince tel. Renkler solgunken ip de solgundur. */
 export function drawRope(
-  g: CanvasRenderingContext2D,
-  balloonX: number,
-  balloonY: number,
-  handleX: number,
-  vx: number,
-  held: boolean,
+  g: G, x: number, y: number, r: number, handleX: number, vx: number, held: boolean, vivid: number,
 ): void {
-  const handleY = balloonY + T.ROPE_LEN;
-
-  g.strokeStyle = "rgba(62,74,99,.55)";
-  g.lineWidth = 5;
+  const hy = y + T.ROPE_LEN;
+  g.lineWidth = 4.5;
   g.lineCap = "round";
-  g.setLineDash(held ? [16, 14] : []);
-  g.beginPath();
-  g.moveTo(balloonX, balloonY + T.BALLOON_R * 1.2);
-  g.quadraticCurveTo(balloonX - vx * 0.09, balloonY + T.ROPE_LEN * 0.6, handleX, handleY);
-  g.stroke();
-  g.setLineDash([]);
-
-  g.fillStyle = held ? "rgba(255,201,60,.95)" : "rgba(62,74,99,.55)";
-  g.beginPath();
-  g.arc(handleX, handleY, 15, 0, Math.PI * 2);
-  g.fill();
-
-  if (held) {
-    g.strokeStyle = "rgba(255,201,60,.4)";
-    g.lineWidth = 4;
+  for (let i = 0; i < 6; i++) {
+    const o = (i - 2.5) * 4;
+    g.strokeStyle = fade(rainbow(i), vivid);
     g.beginPath();
-    g.arc(handleX, handleY, 34, 0, Math.PI * 2);
+    g.moveTo(x + o * 0.4, y + r * 1.2);
+    g.quadraticCurveTo(x - vx * 0.09 + o, y + T.ROPE_LEN * 0.6, handleX + o, hy - 14);
     g.stroke();
   }
+  const s = held ? 1 : 0.8;
+  oval(g, handleX, hy + 6, 36 * s, 36 * s, "#c26a00");
+  oval(g, handleX, hy, 36 * s, 36 * s, "#ffd02e");
+  oval(g, handleX, hy, 24 * s, 24 * s, "#fff");
+  oval(g, handleX, hy, 16 * s, 16 * s, held ? "#ff3d81" : "#a99bc9");
+}
+
+function fade(hex: string, vivid: number): string {
+  if (vivid > 0.98) return hex;
+  const n = parseInt(hex.slice(1), 16);
+  return css(mixRGB([119, 125, 146], [n >> 16, (n >> 8) & 255, n & 255], vivid));
 }
 
 export function drawBalloon(
-  g: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  skin: Skin,
+  g: G, x: number, y: number, r: number, skin: Skin, vx: number, happy: boolean,
 ): void {
-  const r = T.BALLOON_R;
-
-  g.save();
-  g.shadowColor = "rgba(20,30,50,.28)";
-  g.shadowBlur = 26;
-  g.shadowOffsetY = 10;
-  const grd = g.createRadialGradient(x - r * 0.36, y - r * 0.4, r * 0.08, x, y, r * 1.18);
-  grd.addColorStop(0, skin.inner);
-  grd.addColorStop(0.45, skin.mid);
-  grd.addColorStop(1, skin.outer);
-  g.fillStyle = grd;
-  g.beginPath();
-  g.ellipse(x, y, r * 0.93, r, 0, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
-
-  // Düğüm
-  g.fillStyle = skin.knot;
-  g.beginPath();
-  g.moveTo(x - r * 0.17, y + r * 0.9);
-  g.lineTo(x + r * 0.17, y + r * 0.9);
-  g.lineTo(x, y + r * 1.24);
-  g.closePath();
-  g.fill();
-
-  // Spekülar nokta
-  g.fillStyle = skin.gloss;
-  g.beginPath();
-  g.ellipse(x - r * 0.33, y - r * 0.35, r * 0.19, r * 0.3, -0.5, 0, Math.PI * 2);
-  g.fill();
+  const n = Math.max(-1, Math.min(1, vx / 700));
+  tugi(g, x, y, r, skin, { tilt: n * 0.32, look: n, mood: happy ? "happy" : "smile" });
 }
 
-/** Combo ≥ 3 iken balonun etrafındaki altın aura. */
-export function drawAura(g: CanvasRenderingContext2D, x: number, y: number): void {
-  const outer = T.BALLOON_R * 2.6;
-  const grd = g.createRadialGradient(x, y, T.BALLOON_R * 0.7, x, y, outer);
-  grd.addColorStop(0, "rgba(255,201,60,.34)");
-  grd.addColorStop(1, "rgba(255,201,60,0)");
-  g.fillStyle = grd;
-  g.beginPath();
-  g.arc(x, y, outer, 0, Math.PI * 2);
-  g.fill();
+export interface Aura {
+  combo: boolean;
+  shield: boolean;
+  magnet: boolean;
+  rocket: boolean;
 }
 
-/** Hızlı yatay harekette balonun arkasında hız çizgileri. */
-export function drawSpeedLines(
-  g: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  vx: number,
-): void {
-  const n = Math.min(1, Math.abs(vx) / T.V_MAX);
-  if (n <= 0.15) return;
-
-  const dir = Math.sign(vx);
-  g.strokeStyle = `rgba(255,255,255,${n * 0.4})`;
-  g.lineWidth = 4;
-  g.lineCap = "round";
-  for (let i = -1; i <= 1; i++) {
-    const yy = y + i * 26;
+/** Balonun çevresindeki güç etkileri. */
+export function drawPowerAura(g: G, x: number, y: number, r: number, nowMs: number, a: Aura): void {
+  const ring = (radius: number, color: string, w: number, from = 0, to = Math.PI * 2): void => {
+    g.strokeStyle = color;
+    g.lineWidth = w;
     g.beginPath();
-    g.moveTo(x - dir * (T.BALLOON_R + 12), yy);
-    g.lineTo(x - dir * (T.BALLOON_R + 12 + n * 110), yy);
+    g.arc(x, y, radius, from, to);
     g.stroke();
+  };
+  if (a.combo) {
+    oval(g, x, y, r * 1.75, r * 1.75, "rgba(255,216,70,.22)");
+    oval(g, x, y, r * 1.4, r * 1.4, "rgba(255,226,110,.28)");
   }
-}
-
-function roundRect(
-  g: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  if (w <= 0) return;
-  const rad = Math.min(r, w / 2, h / 2);
-  g.beginPath();
-  g.moveTo(x + rad, y);
-  g.arcTo(x + w, y, x + w, y + h, rad);
-  g.arcTo(x + w, y + h, x, y + h, rad);
-  g.arcTo(x, y + h, x, y, rad);
-  g.arcTo(x, y, x + w, y, rad);
-  g.closePath();
-  g.fill();
+  if (a.magnet) {
+    for (const k of [0, 0.5]) {
+      const p = (nowMs / 850 + k) % 1;
+      ring(T.MAGNET_R * (1 - p * 0.75), `rgba(255,226,90,${p * 0.7})`, 8);
+    }
+  }
+  if (a.rocket) {
+    const f = 1 + Math.sin(nowMs / 30) * 0.15;
+    for (const [w, h, c] of [[0.7, 3, "#ff3d5e"], [0.5, 2.3, "#ff9320"], [0.28, 1.6, "#fff3a0"]] as const) {
+      g.fillStyle = c;
+      g.beginPath();
+      g.moveTo(x - r * w, y + r * 0.7);
+      g.quadraticCurveTo(x, y + r * 0.7 + r * h * f * 1.5, x + r * w, y + r * 0.7);
+      g.fill();
+    }
+  }
+  if (a.shield) {
+    oval(g, x, y, r * 1.6, r * 1.6, "#8ff0ff44");
+    ring(r * 1.6, "#e2fdff", 7);
+    ring(r * 1.35, "#ffffff", 9, 3.5, 4.3);
+  }
 }

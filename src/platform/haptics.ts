@@ -12,7 +12,7 @@ import { Haptics as Cap, ImpactStyle, NotificationType } from "@capacitor/haptic
  * düşen web implementasyonu. Çağrılar asenkron; fire-and-forget kullanılır ve
  * hata (izin yok, desteklenmiyor) sessizce yutulur — oyunu asla durdurmaz.
  */
-export type HapticKind = "light" | "medium" | "selection" | "error";
+export type HapticKind = "light" | "medium" | "heavy" | "selection" | "error";
 
 export class Haptics {
   enabled = true;
@@ -38,6 +38,8 @@ export class Haptics {
         return Cap.impact({ style: ImpactStyle.Light });
       case "medium":
         return Cap.impact({ style: ImpactStyle.Medium });
+      case "heavy":
+        return Cap.impact({ style: ImpactStyle.Heavy });
       case "selection":
         return Cap.impact({ style: ImpactStyle.Light });
       case "error":

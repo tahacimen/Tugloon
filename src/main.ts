@@ -35,6 +35,7 @@ import { ads } from "./platform/ads";
 import { Audio } from "./platform/audio";
 import { Haptics } from "./platform/haptics";
 import { load, save } from "./platform/storage";
+import { tugi } from "./render/art";
 import { bandIndex } from "./render/bands";
 
 const canvas = must<HTMLCanvasElement>("stage");
@@ -74,6 +75,9 @@ const safeProbe = must<HTMLDivElement>("safe-probe");
 const ropeRow = must<HTMLDivElement>("rope-row");
 const ropeLabel = must<HTMLParagraphElement>("rope-label");
 const ropeSelect = must<HTMLDivElement>("rope-select");
+const shakeLabel = must<HTMLParagraphElement>("shake-label");
+const shakeSelect = must<HTMLDivElement>("shake-select");
+const stageGap = must<HTMLDivElement>("stage-gap");
 const skinList = must<HTMLDivElement>("skin-list");
 const statList = must<HTMLElement>("stat-list");
 
@@ -113,6 +117,7 @@ const world: World = new World(
   () => unlocked,
 );
 world.skin = skinById(state.skin);
+world.motion = state.shake;
 
 /** Cihaz pikseli / dünya birimi. Render dönüşümü mutlak olduğu için DPR bunun içindedir. */
 let scale = 0;
@@ -155,10 +160,21 @@ function syncSize(): void {
   world.resize(WORLD_W * (h / w), safeTopDb);
 }
 
+/** Menüdeki boşluğu dünya birimine çevirir; karakterler tam oraya çizilir. */
+function measureStage(): void {
+  const gap = stageGap.getBoundingClientRect();
+  if (gap.height === 0) return; // başka bir görünüm açık
+  const top = canvas.getBoundingClientRect().top;
+  const k = WORLD_W / canvas.clientWidth;
+  world.menuStage.top = (gap.top - top) * k;
+  world.menuStage.bottom = (gap.bottom - top) * k;
+}
+
 const loop = createLoop(
   (dt) => world.step(dt),
   (alpha, now) => {
     syncSize();
+    if (world.phase === "menu") measureStage();
     if (scale > 0) world.render(g!, alpha, now, scale);
   },
 );
@@ -207,6 +223,8 @@ let repaint: () => void = () => {};
 
 function showView(v: View): void {
   viewMain.hidden = v !== "main";
+  // Ana menü sahnenin üstünde açık durur; diğer her ekran karartılmış kart olur.
+  overlay.classList.toggle("overlay--menu", v === "main" && world.phase === "menu");
   viewBadges.hidden = v !== "badges";
   viewStats.hidden = v !== "stats";
   viewSettings.hidden = v !== "settings";
@@ -228,6 +246,28 @@ function showSettings(): void {
   settingsText.textContent = "";
   settingsPrivacyBtn.textContent = t().privacy;
   renderLang();
+  renderShake();
+}
+
+/** Ekran sarsıntısı Açık/Kapalı. */
+function renderShake(): void {
+  shakeLabel.textContent = t().shake;
+  shakeSelect.replaceChildren();
+  for (const on of [true, false]) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "rope-opt";
+    btn.textContent = on ? t().on : t().off;
+    btn.setAttribute("aria-pressed", String(state.shake === on));
+    btn.addEventListener("click", () => {
+      state.shake = on;
+      world.motion = on;
+      save(state);
+      audio.click();
+      renderShake();
+    });
+    shakeSelect.append(btn);
+  }
 }
 
 /** Dil seçici (Türkçe / English). Ayarlar ekranında. */
@@ -357,6 +397,7 @@ function commitRun(): void {
   state.stats.games++;
   state.stats.totalBarriers += run.passed;
   state.stats.totalPerfects += run.perfects;
+  state.stats.totalDrops += world.drops;
   state.stats.longestCombo = Math.max(state.stats.longestCombo, run.bestCombo);
   state.stats.bestBand = Math.max(state.stats.bestBand, bandIndex(run.passed));
 
@@ -409,7 +450,11 @@ function showGameOver(cause: DeathCause, score: Score, _run: RunTrack, isRecord:
     ovStats.hidden = false;
     ovStats.innerHTML =
       statCell(t().score, score.points, isRecord) +
-      statCell(daily ? t().today : t().record, daily ? state.dailyBest : state.best) +
+      // Rekor ancak koşu kesinleşince yazılır; ekranda bu koşu da hesaba katılır.
+      statCell(
+        daily ? t().today : t().record,
+        Math.max(score.points, daily ? state.dailyBest : state.best),
+      ) +
       statCell(t().combo, score.bestCombo);
 
     // Ödüllü "devam et": yalnızca skor değerse ve reklam hazırsa önerilir.
@@ -510,9 +555,12 @@ function renderSkins(): void {
     cell.disabled = !open;
     cell.setAttribute("aria-pressed", String(state.skin === skin.id));
     cell.innerHTML =
-      `<span class="skin-cell__ball" style="background:radial-gradient(circle at 34% 30%, ${skin.inner}, ${skin.mid} 45%, ${skin.outer})"></span>` +
+      `<canvas class="skin-cell__ball" width="128" height="144" aria-hidden="true"></canvas>` +
       `<span class="skin-cell__name">${escapeHtml(skinName(skin.id))}</span>` +
       `<span class="skin-cell__req">${open ? t().open : t().needBadges(skin.need)}</span>`;
+
+    const face = cell.querySelector("canvas")?.getContext("2d");
+    if (face) tugi(face, 64, 64, 52, skin);
 
     cell.addEventListener("click", () => {
       if (!open) return;
@@ -535,6 +583,7 @@ function renderStats(): void {
   const rows: Array<[string, number | string]> = [
     [t().totalGames, s.games],
     [t().totalBarriers, s.totalBarriers],
+    [t().totalDrops, s.totalDrops],
     [t().recordScore, state.best],
     [t().longestCombo, s.longestCombo],
     [t().perfectRate, t().percent(rate)],
@@ -664,6 +713,7 @@ onLangChange(() => {
     settingsTitle.textContent = t().settings;
     settingsPrivacyBtn.textContent = t().privacy;
     renderLang();
+    renderShake();
   }
   if (!viewBadges.hidden) renderBadges();
   if (!viewStats.hidden) renderStats();

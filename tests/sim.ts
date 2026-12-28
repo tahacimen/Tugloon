@@ -31,6 +31,7 @@ import {
 } from "../src/i18n";
 import { BANDS } from "../src/render/bands";
 import { BarrierField } from "../src/game/barriers";
+import { type Item, ItemField, POWERS } from "../src/game/items";
 import { balloonHitsBarrier } from "../src/game/collision";
 import { createScore, registerPass, resetScore } from "../src/game/scoring";
 import {
@@ -514,6 +515,7 @@ section("10. World izleme alanları (gerçek oyun döngüsü)");
   const stubAudio = {
     unlock: noop, resume: noop, suspend: noop, setEnabled: noop, setWind: noop,
     pass: noop, perfect: noop, comboLost: noop, die: noop, record: noop, click: noop,
+    drop: noop, power: noop, smash: noop, shieldBreak: noop,
     enabled: false,
   } as unknown as ConstructorParameters<typeof World>[1];
   const stubHaptics = {
@@ -824,6 +826,146 @@ section("12. Devam et — reklam ödülü mantığı");
     T.ADS_MIN_GAMES >= 1 && T.ADS_INTERSTITIAL_EVERY >= 2 && T.ADS_MIN_INTERVAL_MS >= 30000,
     `min=${T.ADS_MIN_GAMES}, every=${T.ADS_INTERSTITIAL_EVERY}, gap=${T.ADS_MIN_INTERVAL_MS}ms`,
   );
+}
+
+// ------------------------------------------------------- 13. damlalar ve güçler
+
+section("13. Damlalar ve güçler");
+{
+  const noop = (): void => {};
+  const stub = new Proxy({}, { get: () => noop }) as never;
+  const make = (seed: number): { w: World; p: { handleX: number; held: boolean } } => {
+    const p = { handleX: WORLD_W / 2, held: true };
+    const input = {
+      get handleX() { return p.handleX; },
+      get held() { return p.held; },
+      consumeTap: () => false, release: noop, dispose: noop,
+    } as never;
+    const w = new World(
+      input, stub, stub, { onDeath: noop, onBadges: noop },
+      () => 0, () => createStats(), () => new Set<string>(),
+    );
+    w.resize(WORLD_H);
+    w.start({ mode: "endless", seed });
+    return { w, p };
+  };
+
+  // Aynı tohum → aynı yerleşim (Günün Koşusu iddiası güçler için de geçerli).
+  const layout = (seed: number): string => {
+    const field = new BarrierField(createRng(seed));
+    const items = new ItemField();
+    field.reset(WORLD_H);
+    items.reset(seed);
+    const out: string[] = [];
+    let n = 0;
+    for (let i = 0; i < 120 * 120 && n < 60; i++) {
+      if (field.advance(T.FIXED_DT, n, BALLOON_Y, WORLD_H)) n++;
+      const before = items.list.length;
+      items.populate(field.list);
+      for (const it of items.list.slice(before)) out.push(`${Math.round(it.x)}${it.power ?? ""}`);
+      // Toplama yok: balon çok uzakta.
+      items.advance(scrollSpeed(n) * T.FIXED_DT, T.FIXED_DT, -9999, BALLOON_Y, 1, false, WORLD_H, noop);
+    }
+    return out.join(",");
+  };
+  const a = layout(11);
+  check("aynı tohum aynı damla/güç yerleşimi", a === layout(11) && a !== layout(12));
+  check("beş gücün hepsi 60 kapıda çıkıyor", POWERS.every((k) => a.includes(k)));
+
+  // Normal oynayan (kapıların ortasını hedefleyen) oyuncu damlaların çoğunu toplamalı.
+  {
+    const { w, p } = make(21);
+    for (let i = 0; i < 120 * 60 && w.phase === "play" && w.score.passed < 40; i++) {
+      p.handleX = w.nextBarrier?.gapCenter ?? WORLD_W / 2;
+      w.step(T.FIXED_DT);
+    }
+    const rate = w.drops / (w.score.passed * 2);
+    check("damlalar doğal yolun üstünde", rate > 0.6, `%${Math.round(rate * 100)} toplandı`);
+  }
+
+  // Dev Tugi ve Roket: kör gidişte kapılar kırılır, ölünmez, combo korunur.
+  const blind = (kind: "giant" | "rocket" | null): World => {
+    const { w, p } = make(5);
+    p.handleX = 170; // kapıların ortasından uzak ama salınım duvara değdirmez
+    for (let i = 0; i < 120 * 8 && w.phase === "play"; i++) {
+      const next = w.nextBarrier;
+      if (kind && next && next.y > BALLOON_Y - 700) {
+        w.givePower(kind);
+        kind = null;
+      }
+      w.step(T.FIXED_DT);
+    }
+    return w;
+  };
+  const none = blind(null).score.passed;
+  const giant = blind("giant").score.passed;
+  const rocket = blind("rocket").score.passed;
+  check("Dev Tugi kapıları kırıyor", giant >= none + 3, `güçsüz ${none}, dev ${giant}`);
+  check("Roket tam üç kapı kırıyor", rocket - none >= 3 && rocket - none <= 4, `güçsüz ${none}, roket ${rocket}`);
+
+  {
+    const { w, p } = make(5);
+    w.givePower("shield");
+    p.handleX = -400;
+    let firstHit = -1;
+    let died = -1;
+    for (let i = 0; i < 120 * 8 && died < 0; i++) {
+      w.step(T.FIXED_DT);
+      if (firstHit < 0 && w.balloonX <= T.HIT_R + 1) firstHit = i;
+      if (w.phase === "dead") died = i;
+    }
+    const secs = (died - firstHit) * T.FIXED_DT;
+    check("kalkan tek çarpmayı yutar, ikincisi öldürür", firstHit >= 0 && secs >= T.POWER_GRACE - 0.05, `${secs.toFixed(2)} s sonra`);
+  }
+
+  // Dev Tugi biterken kapının içinde kalan oyuncu anında ölmemeli.
+  {
+    let instant = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const { w, p } = make(seed);
+      w.givePower("giant");
+      let since = -1;
+      for (let i = 0; i < 120 * 12 && w.phase === "play"; i++) {
+        p.handleX = w.nextBarrier?.gapCenter ?? WORLD_W / 2;
+        w.step(T.FIXED_DT);
+        since = i * T.FIXED_DT - T.GIANT_TIME;
+      }
+      if (w.phase === "dead" && since < T.POWER_GRACE) instant++;
+    }
+    check("dev hali bitince anında ölüm yok", instant === 0, `${instant}/20`);
+  }
+
+  // Mıknatıs uzaktaki damlayı getirir.
+  {
+    const pull = (magnet: boolean): number => {
+      const field = new ItemField();
+      const drop: Item = { x: 300, y: 0, power: null, color: 0, gate: null };
+      field.list.push(drop);
+      let got = 0;
+      for (let i = 0; i < 480; i++) field.advance(4, T.FIXED_DT, 600, 900, T.REACH, magnet, WORLD_H, () => got++);
+      return got;
+    };
+    check("mıknatıs uzaktaki damlayı çekiyor", pull(false) === 0 && pull(true) === 1);
+  }
+
+  // Arka plan artık bariyer dizisini etkilemiyor: farklı ekran, aynı kapılar.
+  {
+    const gaps = (h: number): string => {
+      const { w, p } = make(9);
+      w.resize(h);
+      w.start({ mode: "daily", seed: 9 });
+      const out: number[] = [];
+      let last = -1;
+      for (let i = 0; i < 120 * 40 && w.phase === "play" && out.length < 15; i++) {
+        const n = w.nextBarrier as { y: number; baseCenter: number } | null;
+        p.handleX = w.nextBarrier?.gapCenter ?? WORLD_W / 2;
+        if (n && n.baseCenter !== last) out.push(Math.round((last = n.baseCenter)));
+        w.step(T.FIXED_DT);
+      }
+      return out.slice(0, 4).join(",");
+    };
+    check("bulutlar kapı dizisini bozmuyor", gaps(1920) === gaps(1930));
+  }
 }
 
 console.log(

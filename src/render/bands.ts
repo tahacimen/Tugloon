@@ -5,76 +5,44 @@ export type RGB = readonly [number, number, number];
 export interface Band {
   /** Gökyüzü gradyanı: üst, orta, alt. */
   sky: readonly [RGB, RGB, RGB];
-  /** Bariyer gövdesi. */
-  barrier: RGB;
-  /** Bariyer kenarındaki bulut pufları. */
-  puff: RGB;
-  /** Yıldız görünürlüğü (0–1). */
+  /** Gece miktarı (0–1): yıldızlar, ay ve gece bulutları. */
   stars: number;
+  /** Kuzey ışığı şeritleri (0–1). */
+  aurora: number;
 }
 
 // Bant adı burada tutulmaz — dile bağlı olduğu için i18n'dedir (`bandName`).
-// Bantların sırası i18n'deki `bands` dizisiyle birebir aynı olmalıdır.
+// Bantların sırası i18n'deki `bands` ve art.ts'teki `ISLANDS` ile aynı olmalıdır.
+
+/** Beş dünya (GDD §7.3). */
+export const BANDS: readonly Band[] = [
+  { sky: [[22, 150, 255], [90, 209, 255], [255, 214, 240]], stars: 0, aurora: 0 },
+  { sky: [[255, 96, 72], [255, 160, 66], [255, 226, 122]], stars: 0, aurora: 0 },
+  { sky: [[90, 32, 201], [160, 59, 232], [255, 131, 207]], stars: 0.45, aurora: 0 },
+  { sky: [[16, 31, 134], [42, 79, 214], [91, 182, 255]], stars: 1, aurora: 0 },
+  { sky: [[11, 50, 122], [15, 140, 150], [150, 90, 245]], stars: 0.9, aurora: 1 },
+];
 
 /**
- * İrtifa bantları (GDD §7.3).
- *
- * Bariyer rengi de banda bağlıdır — bu zorunludur: gökyüzü koyulaştıkça sabit
- * koyu bariyer okunamaz hale gelir. 3. banttan itibaren luminans tersine döner
- * (koyu gökyüzünde açık bariyer), kontrast her bantta ≥ 4.5:1 kalır.
+ * Her dünyada kullanılacak kapı renkleri (art.ts GATE_COLORS indeksleri).
+ * Gökyüzüyle aynı tonda olan renk o dünyada kullanılmaz: turuncu gökte turuncu
+ * kapı okunmaz.
  */
-export const BANDS: readonly Band[] = [
-  {
-    sky: [
-      [95, 201, 240],
-      [166, 228, 247],
-      [253, 231, 196],
-    ],
-    barrier: [30, 95, 115],
-    puff: [255, 255, 255],
-    stars: 0,
-  },
-  {
-    sky: [
-      [255, 154, 77],
-      [247, 190, 126],
-      [185, 139, 214],
-    ],
-    barrier: [42, 74, 107],
-    puff: [255, 244, 230],
-    stars: 0,
-  },
-  {
-    sky: [
-      [107, 78, 158],
-      [62, 54, 114],
-      [29, 35, 80],
-    ],
-    barrier: [196, 178, 228],
-    puff: [255, 255, 255],
-    stars: 0.4,
-  },
-  {
-    sky: [
-      [16, 26, 60],
-      [10, 17, 40],
-      [5, 7, 15],
-    ],
-    barrier: [159, 182, 224],
-    puff: [226, 236, 255],
-    stars: 1,
-  },
-  {
-    sky: [
-      [11, 42, 58],
-      [30, 110, 98],
-      [18, 48, 85],
-    ],
-    barrier: [191, 243, 216],
-    puff: [240, 255, 248],
-    stars: 0.8,
-  },
+export const BAND_GATES: ReadonlyArray<readonly number[]> = [
+  [0, 1, 2],
+  [1, 3],
+  [2, 3],
+  [0, 2, 3],
+  [0, 2],
 ];
+
+/** Renkleri çalınmış gökyüzü. */
+const FADED: readonly [RGB, RGB, RGB] = [[141, 147, 168], [169, 173, 189], [201, 198, 208]];
+
+/** vivid: 0 = solgun, 1 = tam renkli. */
+export function skyColor(band: Band, i: 0 | 1 | 2, vivid: number): string {
+  return css(mixRGB(FADED[i], band.sky[i], vivid));
+}
 
 /** Geçilen bariyer sayısına karşılık gelen bant indeksi (kesirli değil). */
 export function bandIndex(passed: number): number {
@@ -95,9 +63,8 @@ export function mixBands(mix: number): Band {
       mixRGB(a.sky[1], b.sky[1], t),
       mixRGB(a.sky[2], b.sky[2], t),
     ],
-    barrier: mixRGB(a.barrier, b.barrier, t),
-    puff: mixRGB(a.puff, b.puff, t),
     stars: a.stars + (b.stars - a.stars) * t,
+    aurora: a.aurora + (b.aurora - a.aurora) * t,
   };
 }
 

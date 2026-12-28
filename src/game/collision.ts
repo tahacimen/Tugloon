@@ -9,6 +9,7 @@ import { T, WORLD_W } from "./tuning";
  * ilerlenir, çarpışma penceresi ise 57 DB'dir.
  */
 export function balloonHitsBarrier(balloonX: number, balloonY: number, b: Barrier): boolean {
+  if (b.broken) return false;
   const top = b.y;
   const bottom = b.y + T.THICKNESS;
 
