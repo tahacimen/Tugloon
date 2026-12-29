@@ -2,7 +2,7 @@ import type { Barrier } from "../game/barriers";
 import type { Item } from "../game/items";
 import type { Skin } from "../game/skins";
 import { T, WORLD_W } from "../game/tuning";
-import { type G, at, drop, gateBeam, oval, powerIcon, rainbow, tugi } from "./art";
+import { type G, at, drop, gateBeam, oval, poly, powerIcon, rainbow, star, tugi } from "./art";
 import { mixRGB, css } from "./bands";
 
 /** Kapının çizilen kalınlığı. Çarpışma T.THICKNESS'tir; fark affedicilik payıdır. */
@@ -22,6 +22,22 @@ export function drawItem(g: G, it: Item, skin: Skin, nowMs: number): void {
   if (it.y < -120) return;
   if (it.power) {
     at(g, it.x, it.y, 1.15 + Math.sin(nowMs / 170) * 0.07, () => powerIcon(g, it.power!, skin));
+    return;
+  }
+  if (it.gold) {
+    at(g, it.x, it.y, 1 + Math.sin(nowMs / 190) * 0.06, () => {
+      // Dönen ışınlar: uzaktan da "değerli" okunsun.
+      g.save();
+      g.rotate(nowMs / 900);
+      for (let i = 0; i < 8; i++) {
+        g.rotate(Math.PI / 4);
+        poly(g, "#fff3a08c", -9, -40, 9, -40, 0, -86);
+      }
+      g.restore();
+      oval(g, 0, 0, 58, 58, "#ffe45c66");
+      drop(g, 0, 4, 40, "#ffc21a");
+      star(g, 0, 16, 17, "#fff6b8", "#e08a00");
+    });
     return;
   }
   oval(g, it.x, it.y, 48, 48, "#ffffff40");

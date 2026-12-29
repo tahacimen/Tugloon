@@ -36,6 +36,13 @@ export function registerSmash(s: Score): void {
   s.points++;
 }
 
+/** Damla toplandı. @returns Kazanılan puan. */
+export function registerDrop(s: Score, gold: boolean): number {
+  const gained = gold ? T.GOLD_POINTS : T.DROP_POINTS;
+  s.points += gained;
+  return gained;
+}
+
 /**
  * Bir bariyer geçildiğinde çağrılır (GDD §6).
  *

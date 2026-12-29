@@ -195,6 +195,8 @@ güvenlik marjıdır. (Ham `V_MAX` mesafesi teorik üst sınırdır, insan oyunc
 | Olay | Koşul | Puan |
 |---|---|---|
 | Geçiş | Bariyer geçildi | **+1** |
+| Damla | Renk damlası toplandı | **+2** |
+| Altın damla | Yolun yanındaki altın damla toplandı | **+10** |
 | Perfect | Balon merkezi, gap merkezinin **±%22**'si içinde | **+1 bonus**, combo +1 |
 | Combo kaybı | Perfect olmayan geçiş | combo → 0 |
 | Combo çarpanı | 3 / 6 / 10 perfect | ×2 / ×3 / ×5 (sonraki perfect bonuslarına) |
@@ -523,8 +525,11 @@ Hikaye: fırtına bulutu Gümbür bayrama çağrılmadığı için gök adaları
 yutar. Mina'nın balonu Tugi renkleri geri toplar. §7.1'deki "outline yok, sade
 vektör" yönünün yerini parlak, şekerleme renkli çizim alır.
 
-**Damlalar.** Her kapının boşluğunda ve iki kapının ortasında birer renk damlası
-durur. Her yeni dünyaya solgun girilir; 16 damla renkleri tamamlar ve +5 puan verir.
+**Damlalar.** Her kapının boşluğunda bir, iki kapının arasında üç eşya durur; yolu
+gösterirler. Ortadaki bazen güç, üç kapıda bir de altın damladır. Altın, yolun
+110–165 DB yanındadır: almak için bilerek sapmak gerekir. Şimşek ya da kuş varsa
+altın onun güvenli yanına geçer, asla tuzak olmaz. Hikayede altın 3 damla sayılır.
+Her yeni dünyaya solgun girilir; 32 damla renkleri tamamlar ve +5 puan verir.
 
 **Güçler.** İlki 5. kapıda, sonra 8–12 kapıda bir. İlk beşi sabit sırayla tanıtılır.
 

@@ -53,7 +53,7 @@ import { REPAIRS, canRepairAny, isFixed, isleDone, repair, starBalance } from ".
 import { ISLE_PARTS } from "../src/render/art";
 import { type Item, ItemField, POWERS } from "../src/game/items";
 import { balloonHitsBarrier } from "../src/game/collision";
-import { createScore, registerPass, resetScore } from "../src/game/scoring";
+import { createScore, registerDrop, registerPass, resetScore } from "../src/game/scoring";
 import {
   T,
   WORLD_W,
@@ -535,7 +535,7 @@ section("10. World izleme alanları (gerçek oyun döngüsü)");
   const stubAudio = {
     unlock: noop, resume: noop, suspend: noop, setEnabled: noop, setWind: noop,
     pass: noop, perfect: noop, comboLost: noop, die: noop, record: noop, click: noop,
-    drop: noop, power: noop, smash: noop, shieldBreak: noop, hurt: noop, win: noop, gust: noop, thunder: noop,
+    drop: noop, power: noop, smash: noop, shieldBreak: noop, hurt: noop, win: noop, gust: noop, thunder: noop, gold: noop,
     enabled: false,
   } as unknown as ConstructorParameters<typeof World>[1];
   const stubHaptics = {
@@ -899,7 +899,7 @@ section("13. Damlalar ve güçler");
       p.handleX = w.nextBarrier?.gapCenter ?? WORLD_W / 2;
       w.step(T.FIXED_DT);
     }
-    const rate = w.drops / (w.score.passed * 2);
+    const rate = w.drops / (w.score.passed * 4);
     check("damlalar doğal yolun üstünde", rate > 0.6, `%${Math.round(rate * 100)} toplandı`);
   }
 
@@ -955,11 +955,49 @@ section("13. Damlalar ve güçler");
     check("dev hali bitince anında ölüm yok", instant === 0, `${instant}/20`);
   }
 
+  // Kapı araları ve altın damla
+  {
+    const field = new BarrierField(createRng(4));
+    field.reset(WORLD_H);
+    const items = new ItemField();
+    items.reset(4);
+    let between = 0;
+    let gold = 0;
+    let gates = 0;
+    let off = Infinity;
+    let edge = Infinity;
+    for (let i = 0; i < 120 * 60; i++) {
+      if (field.advance(T.FIXED_DT, 0, WORLD_H * 0.66, WORLD_H)) gates++;
+      const had = new Set(items.list);
+      items.populate(field.list);
+      for (const it of items.list) {
+        if (had.has(it) || it.gate) continue;
+        between++;
+        if (it.gold) {
+          gold++;
+          edge = Math.min(edge, it.x, WORLD_W - it.x);
+          // Aynı dizinin ilk ve son damlası düz yolu verir.
+          const k = items.list.indexOf(it);
+          off = Math.min(off, Math.abs(it.x - (items.list[k - 1]!.x + items.list[k + 1]!.x) / 2));
+        }
+      }
+      items.advance(field.pace.speed(0) * T.FIXED_DT, T.FIXED_DT, -9999, 0, 1, false, WORLD_H, noop);
+    }
+    check("her kapı arasında üç eşya var", between % 3 === 0 && between >= gates * 3, `${between} eşya, ${gates} kapı`);
+    check("altın damla yolun yanında, duvardan uzakta", gold > 10 && off >= T.GOLD_OFF_MIN - 1 && edge > 90, `${gold} altın`);
+
+    const s = createScore();
+    check(
+      "damla 2, altın damla 10 puan",
+      registerDrop(s, false) === 2 && registerDrop(s, true) === 10 && s.points === 12 && s.passed === 0,
+    );
+  }
+
   // Mıknatıs uzaktaki damlayı getirir.
   {
     const pull = (magnet: boolean): number => {
       const field = new ItemField();
-      const drop: Item = { x: 300, y: 0, power: null, color: 0, gate: null };
+      const drop: Item = { x: 300, y: 0, power: null, gold: false, color: 0, gate: null };
       field.list.push(drop);
       let got = 0;
       for (let i = 0; i < 480; i++) field.advance(4, T.FIXED_DT, 600, 900, T.REACH, magnet, WORLD_H, () => got++);
@@ -1187,6 +1225,9 @@ section("14. Hikaye bölümleri");
     field.reset(WORLD_H);
     const hz = new HazardField();
     hz.reset(3, 2, 3);
+    const gi = new ItemField();
+    gi.reset(3);
+    let trap = Infinity;
     let near = Infinity;
     let room = Infinity;
     let warn = Infinity;
@@ -1195,7 +1236,14 @@ section("14. Hikaye bölümleri");
     const by = WORLD_H * T.BALLOON_Y;
     for (let i = 0; i < 120 * 120; i++) {
       field.advance(T.FIXED_DT, 0, by, WORLD_H);
-      hz.populate(field.list);
+      gi.populate(field.list);
+      hz.populate(field.list, (h) => gi.steerGold(h.y, h.x, h.side));
+      gi.advance(field.pace.speed(0) * T.FIXED_DT, T.FIXED_DT, -9999, 0, 1, false, WORLD_H, noop);
+      for (const it of gi.list) {
+        if (!it.gold) continue;
+        const h = hz.list.find((z) => Math.abs(z.y - it.y) < 60);
+        if (h) trap = Math.min(trap, Math.abs(h.x - it.x) - hazardReach(h.kind));
+      }
       const struck = hz.step(field.pace.speed(0) * T.FIXED_DT, T.FIXED_DT, field.pace.speed(0), by, WORLD_H);
       const bolt = hz.list.find((h) => h.kind === "bolt" && h.charge > 0 && h.charge < 1);
       since = bolt ? since + T.FIXED_DT : struck ? since : 0;
@@ -1211,6 +1259,7 @@ section("14. Hikaye bölümleri");
     }
     check("şimşek kapı hizasında düşmüyor", n > 20 && near > 200, `en yakın kapı ${near.toFixed(0)} DB`);
     check("şimşek en az 1 s önceden belli", warn >= 1, `${warn.toFixed(2)} s`);
+    check("altın damla tuzak değil", trap > 20 && trap < Infinity, `en az ${trap.toFixed(0)} DB pay`);
     check("tehlikenin yanında hep yer var", room > 250, `${room.toFixed(0)} DB`);
   }
 

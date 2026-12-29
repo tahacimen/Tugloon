@@ -4,7 +4,7 @@ import { bandName, powerName, t } from "../i18n";
 import { GATE_COLORS, ISLE_PARTS, rainbow } from "../render/art";
 import { BAND_GATES, bandIndex, mixBands } from "../render/bands";
 import { drawBalloon, drawBarrier, drawItem, drawPowerAura, drawRope } from "../render/entities";
-import { type HudState, type Shout, drawHud, drawShouts } from "../render/hud";
+import { type HudState, type Shout, drawHud, drawPopups, drawShouts } from "../render/hud";
 import { Parallax } from "../render/parallax";
 import { Particles } from "../render/particles";
 import {
@@ -39,9 +39,9 @@ import { type Barrier, BarrierField } from "./barriers";
 import { type Item, ItemField, type PowerKind } from "./items";
 import { HEARTS, type Level } from "./levels";
 import { balloonHitsBarrier } from "./collision";
-import { type Score, createScore, registerPass, registerSmash, resetScore } from "./scoring";
+import { type Score, createScore, registerDrop, registerPass, registerSmash, resetScore } from "./scoring";
 import { DEFAULT_SKIN, type Skin } from "./skins";
-import { HazardField, birdX, hazardReach } from "./hazards";
+import { type Hazard, HazardField, birdX, hazardReach } from "./hazards";
 import { Night } from "./night";
 import { Wind } from "./wind";
 import { ENDLESS, T, WORLD_W, comboMultiplier } from "./tuning";
@@ -133,6 +133,8 @@ export class World {
   private vividTarget = 1;
   private vivid = 1;
   private shouts: Shout[] = [];
+  /** Altın damlanın üstünde uçan "+10". */
+  private popups: Array<{ x: number; y: number; text: string; life: number }> = [];
   /** Bölüm kazanılalı geçen süre (s). */
   private wonFor = 0;
 
@@ -277,6 +279,7 @@ export class World {
     this.hazards.reset(0, 0, 0);
     this.clearPowers();
     this.shouts.length = 0;
+    this.popups.length = 0;
     this.drops = 0;
     this.smashes = 0;
     this.lanterns = 0;
@@ -465,7 +468,7 @@ export class World {
       }
     }
 
-    this.hazards.populate(this.field.list);
+    this.hazards.populate(this.field.list, this.guideGold);
     if (this.hazards.step(speed * worldDt, dt, speed, this.balloonY, this.worldH)) {
       this.audio.thunder();
       this.shake = Math.max(this.shake, 0.55);
@@ -534,19 +537,29 @@ export class World {
     this.shout(bandName(next), "#ffffff");
   }
 
+  private guideGold = (h: Hazard): void => this.items.steerGold(h.y, h.x, h.side);
+
   private take = (it: Item): void => {
     if (it.power) {
       this.givePower(it.power);
       this.particles.pop(it.x, it.y, "#ffffff", 16);
       return;
     }
-    this.drops++;
-    this.particles.pop(it.x, it.y, rainbow(it.color), 7);
-    this.sizeV += 1.1;
+    const worth = it.gold ? T.GOLD_DROPS : 1;
+    const gained = registerDrop(this.score, it.gold);
+    this.drops += worth;
+    this.particles.pop(it.x, it.y, it.gold ? "#ffd92e" : rainbow(it.color), it.gold ? 22 : 6);
+    this.sizeV += it.gold ? 2.2 : 0.7;
+    if (it.gold) {
+      // Hikayede puan görünmez; orada kaç damla sayıldığı yazar.
+      this.popups.push({ x: it.x, y: it.y, text: `+${this.level ? worth : gained}`, life: 1 });
+      this.haptics.fire("light");
+      this.audio.gold();
+    }
     this.audio.drop(this.drops);
 
     if (!this.level && this.vividTarget < 1) {
-      this.vividTarget += (1 - T.VIVID_MIN) / T.VIVID_DROPS;
+      this.vividTarget += (worth * (1 - T.VIVID_MIN)) / T.VIVID_DROPS;
       if (this.vividTarget > 0.999) {
         this.vividTarget = 1;
         this.score.points += T.VIVID_BONUS;
@@ -682,6 +695,8 @@ export class World {
 
   private stepShouts(dt: number): void {
     for (const s of this.shouts) s.life -= dt * 0.8;
+    for (const p of this.popups) p.life -= dt * 1.1;
+    while (this.popups.length > 0 && this.popups[0]!.life <= 0) this.popups.shift();
     while (this.shouts.length > 0 && this.shouts[0]!.life <= 0) this.shouts.shift();
   }
 
@@ -813,7 +828,7 @@ export class World {
     }
     const night = this.night.active;
     if (this.phase !== "won") {
-      for (const it of this.items.list) if (!night || !it.power) drawItem(g, it, this.skin, nowMs);
+      for (const it of this.items.list) if (!night || !(it.power || it.gold)) drawItem(g, it, this.skin, nowMs);
     }
     if (night) {
       // Kazanınca gün ağarır.
@@ -821,7 +836,7 @@ export class World {
       // Işık açıkken Gümbür kapıların arkasında kalır, yolu örtmez.
       if (this.phase !== "won") drawBlower(g, this.wind, h, nowMs, (900 - this.night.radius) / 300);
       // Güçler ve fenerler karanlıkta da parlar: nereye gidileceği belli olsun.
-      if (this.phase !== "won") for (const it of this.items.list) if (it.power) drawItem(g, it, this.skin, nowMs);
+      if (this.phase !== "won") for (const it of this.items.list) if (it.power || it.gold) drawItem(g, it, this.skin, nowMs);
     }
 
     if (this.phase !== "won") {
@@ -853,6 +868,7 @@ export class World {
     }
 
     this.particles.draw(g);
+    drawPopups(g, this.popups);
     drawShouts(g, this.shouts, this.balloonY - 470);
 
     if (this.phase === "play") {

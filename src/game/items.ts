@@ -13,6 +13,8 @@ export interface Item {
   y: number;
   /** null = renk damlası. */
   power: PowerKind | null;
+  /** Altın damla: yolun biraz yanında durur, çok puan verir. */
+  gold: boolean;
   /** Gökkuşağı renk indeksi (yalnızca damla). */
   color: number;
   /** Kayan kapının içindeki damla kapıyla birlikte salınır. */
@@ -24,7 +26,8 @@ export interface Item {
  *
  * Kendi PRNG'si vardır: Günün Koşusu'nda herkes aynı güçleri aynı yerde görür ve
  * bariyer dizisi bundan etkilenmez. Damlalar kapının boşluğuna ve iki kapının
- * tam ortasına konur; yani oyuncunun zaten geçeceği yolu gösterirler.
+ * arasındaki düz yola dizilir; yani oyuncunun zaten geçeceği yolu gösterirler. Altın
+ * damla ise yolun yanındadır: almak için bilerek sapmak gerekir.
  */
 export class ItemField {
   readonly list: Item[] = [];
@@ -60,7 +63,7 @@ export class ItemField {
       const n = this.count++;
       const midY = b.y + T.THICKNESS / 2;
 
-      this.list.push({ x: b.gapCenter, y: midY, power: null, color: n * 2, gate: b });
+      this.list.push({ x: b.gapCenter, y: midY, power: null, gold: false, color: n * 4, gate: b });
 
       let power: PowerKind | null = null;
       if (this.plan !== undefined) {
@@ -75,14 +78,37 @@ export class ItemField {
         this.powerIndex++;
         this.nextPower = n + Math.round(this.rng.range(T.POWER_EVERY_MIN, T.POWER_EVERY_MAX));
       }
-      this.list.push({
-        x: (b.baseCenter + this.prevCenter) / 2,
-        y: midY + T.SPACING / 2,
-        power,
-        color: n * 2 + 1,
-        gate: null,
-      });
+      // İki kapı arasında üçlü dizi; ortadaki güç ya da altın damla olabilir.
+      const gold = !power && n % T.GOLD_EVERY === T.GOLD_EVERY - 1;
+      for (let k = 1; k <= 3; k++) {
+        const mid = k === 2;
+        let x = b.baseCenter + ((this.prevCenter - b.baseCenter) * k) / 4;
+        if (mid && gold) {
+          // Geniş tarafa: duvar dibine çekmesin.
+          x += (x < WORLD_W / 2 ? 1 : -1) * this.rng.range(T.GOLD_OFF_MIN, T.GOLD_OFF_MAX);
+        }
+        this.list.push({
+          x,
+          y: midY + (T.SPACING * k) / 4,
+          power: mid ? power : null,
+          gold: mid && gold,
+          color: n * 4 + k,
+          gate: null,
+        });
+      }
       this.prevCenter = b.baseCenter;
+    }
+  }
+
+  /**
+   * O hizadaki altın damlayı tehlikenin güvenli yanına alır: altın hiçbir zaman
+   * tuzak olmaz, tersine kaçış yönünü gösterir.
+   */
+  steerGold(y: number, x: number, side: number): void {
+    for (const it of this.list) {
+      if (it.gold && Math.abs(it.y - y) < 60) {
+        it.x = Math.max(90, Math.min(WORLD_W - 90, x - side * T.GOLD_CLEAR));
+      }
     }
   }
 

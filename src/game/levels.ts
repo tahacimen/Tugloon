@@ -50,33 +50,33 @@ const plan = (first: number, every: number, ...kinds: PowerKind[]): PowerPlan =>
 
 /** Sabah Bahçesi: ısınma. Sırayla damla, kapı, kalkan, isabet, Dev Tugi, kayan kapı. */
 const GARDEN: readonly Row[] = [
-  ["drops", 12, 340, 400, 230, 0, null],
+  ["drops", 24, 340, 400, 230, 0, null],
   ["gates", 12, 365, 390, 270, 0, null],
-  ["drops", 20, 385, 380, 300, 0, plan(3, 9, "shield")],
+  ["drops", 40, 385, 380, 300, 0, plan(3, 9, "shield")],
   ["perfects", 6, 380, 380, 260, 0, null],
   ["smashes", 4, 405, 375, 320, 0, plan(2, 7, "giant")],
-  ["drops", 26, 420, 368, 330, 0, plan(5, 10, "giant")],
+  ["drops", 52, 420, 368, 330, 0, plan(5, 10, "giant")],
   ["gates", 20, 435, 362, 340, 0, plan(4, 9, "shield")],
   ["perfects", 9, 425, 365, 310, 0, plan(5, 9, "shield")],
   ["smashes", 9, 445, 358, 350, 0, plan(2, 7, "giant")],
-  ["drops", 30, 440, 360, 310, 40, plan(4, 8, "shield", "giant")],
+  ["drops", 60, 440, 360, 310, 40, plan(4, 8, "shield", "giant")],
   ["gates", 24, 460, 352, 330, 45, plan(4, 8, "giant", "shield")],
-  ["drops", 36, 475, 346, 340, 50, plan(3, 8, "giant", "shield")],
+  ["drops", 72, 475, 346, 340, 50, plan(3, 8, "giant", "shield")],
 ];
 
 /** Altın Çarşı: rüzgâr. İlk bölüm rüzgârsız (mıknatısla tanışma), sonra giderek sertleşir. */
 const BAZAAR: readonly Row[] = [
-  ["drops", 24, 400, 375, 310, 0, plan(3, 8, "magnet")],
+  ["drops", 48, 400, 375, 310, 0, plan(3, 8, "magnet")],
   ["gates", 14, 390, 380, 260, 0, null, { wind: 95 }],
-  ["drops", 28, 415, 370, 300, 0, plan(3, 8, "magnet"), { wind: 125 }],
+  ["drops", 56, 415, 370, 300, 0, plan(3, 8, "magnet"), { wind: 125 }],
   ["perfects", 8, 400, 372, 270, 0, plan(4, 8, "slow")],
   ["gates", 20, 430, 364, 310, 0, plan(4, 9, "shield"), { wind: 145 }],
   ["smashes", 8, 440, 362, 330, 0, plan(2, 7, "giant"), { wind: 150 }],
-  ["drops", 34, 450, 357, 320, 0, plan(3, 8, "magnet", "shield"), { wind: 155 }],
+  ["drops", 68, 450, 357, 320, 0, plan(3, 8, "magnet", "shield"), { wind: 155 }],
   ["perfects", 10, 425, 366, 270, 0, plan(3, 8, "slow", "shield"), { wind: 110 }],
   ["gates", 26, 460, 352, 320, 50, plan(4, 8, "shield", "giant")],
   ["smashes", 12, 465, 352, 330, 0, plan(2, 7, "giant"), { wind: 165 }],
-  ["drops", 40, 470, 350, 320, 0, plan(3, 7, "magnet", "giant"), { wind: 170 }],
+  ["drops", 80, 470, 350, 320, 0, plan(3, 7, "magnet", "giant"), { wind: 170 }],
   ["gates", 30, 475, 348, 310, 35, plan(4, 7, "shield", "slow", "giant"), { wind: 160 }],
 ];
 
@@ -84,27 +84,27 @@ const BAZAAR: readonly Row[] = [
 const VALLEY: readonly Row[] = [
   ["lanterns", 4, 380, 378, 230, 0, plan(1, 3, "lantern"), { dark: 540 }],
   ["gates", 16, 395, 374, 260, 0, plan(2, 4, "lantern"), { dark: 500 }],
-  ["drops", 30, 410, 370, 280, 0, plan(2, 4, "lantern", "lantern", "magnet"), { dark: 480 }],
+  ["drops", 60, 410, 370, 280, 0, plan(2, 4, "lantern", "lantern", "magnet"), { dark: 480 }],
   ["perfects", 8, 400, 372, 240, 0, plan(2, 4, "lantern"), { dark: 480 }],
   ["gates", 22, 430, 362, 290, 0, plan(2, 4, "lantern", "shield"), { dark: 460 }],
   ["smashes", 9, 435, 362, 300, 0, plan(2, 4, "giant", "lantern"), { dark: 460 }],
   ["lanterns", 6, 430, 362, 290, 0, plan(1, 3, "lantern", "lantern", "shield"), { dark: 450 }],
-  ["drops", 38, 450, 356, 300, 0, plan(2, 3, "lantern", "magnet", "shield"), { dark: 440 }],
+  ["drops", 76, 450, 356, 300, 0, plan(2, 3, "lantern", "magnet", "shield"), { dark: 440 }],
   ["gates", 25, 435, 360, 280, 30, plan(2, 4, "lantern", "shield"), { dark: 440 }],
-  ["drops", 36, 430, 360, 270, 0, plan(2, 4, "lantern", "magnet"), { wind: 120, dark: 460 }],
+  ["drops", 72, 430, 360, 270, 0, plan(2, 4, "lantern", "magnet"), { wind: 120, dark: 460 }],
   ["smashes", 13, 465, 352, 310, 0, plan(2, 3, "giant", "lantern"), { dark: 430 }],
   ["gates", 32, 460, 352, 290, 0, plan(2, 3, "lantern", "shield", "lantern", "giant"), { wind: 120, dark: 440 }],
 ];
 
 /** Yıldız Limanı: şimşek. Ortadan sonra rüzgâr ve karanlıkla birleşir. */
 const HARBOR: readonly Row[] = [
-  ["drops", 26, 395, 376, 270, 0, plan(3, 8, "magnet"), { bolts: 4 }],
+  ["drops", 52, 395, 376, 270, 0, plan(3, 8, "magnet"), { bolts: 4 }],
   ["gates", 18, 410, 372, 280, 0, plan(4, 8, "shield"), { bolts: 3 }],
   ["perfects", 9, 410, 370, 260, 0, plan(3, 7, "slow"), { bolts: 4 }],
-  ["drops", 34, 430, 366, 290, 0, plan(3, 7, "magnet", "shield"), { bolts: 3 }],
+  ["drops", 68, 430, 366, 290, 0, plan(3, 7, "magnet", "shield"), { bolts: 3 }],
   ["smashes", 10, 445, 360, 300, 0, plan(2, 6, "giant"), { bolts: 3 }],
   ["gates", 24, 445, 360, 290, 0, plan(4, 7, "shield"), { bolts: 2 }],
-  ["drops", 38, 445, 360, 280, 0, plan(3, 7, "magnet", "shield"), { bolts: 3, wind: 110 }],
+  ["drops", 76, 445, 360, 280, 0, plan(3, 7, "magnet", "shield"), { bolts: 3, wind: 110 }],
   ["lanterns", 6, 425, 364, 270, 0, plan(1, 3, "lantern", "lantern", "shield"), { bolts: 4, dark: 500 }],
   ["gates", 26, 455, 356, 290, 30, plan(3, 7, "shield", "giant"), { bolts: 3 }],
   ["perfects", 11, 425, 364, 250, 0, plan(3, 6, "slow", "shield"), { bolts: 3, wind: 90 }],
@@ -114,14 +114,14 @@ const HARBOR: readonly Row[] = [
 
 /** Aurora Sarayı: kuşlar. Son bölümde o güne kadarki her şey bir arada. */
 const PALACE: readonly Row[] = [
-  ["drops", 28, 400, 375, 270, 0, plan(3, 8, "magnet"), { birds: 3 }],
+  ["drops", 56, 400, 375, 270, 0, plan(3, 8, "magnet"), { birds: 3 }],
   ["gates", 20, 420, 370, 280, 0, plan(4, 8, "shield"), { birds: 2 }],
   ["perfects", 10, 415, 370, 260, 0, plan(3, 7, "slow"), { birds: 3 }],
-  ["drops", 38, 440, 362, 280, 0, plan(3, 7, "magnet", "shield"), { birds: 2, wind: 110 }],
+  ["drops", 76, 440, 362, 280, 0, plan(3, 7, "magnet", "shield"), { birds: 2, wind: 110 }],
   ["smashes", 12, 455, 357, 300, 0, plan(2, 6, "giant"), { birds: 2 }],
   ["lanterns", 7, 430, 363, 270, 0, plan(1, 3, "lantern", "lantern", "shield"), { birds: 3, dark: 500 }],
   ["gates", 28, 455, 356, 290, 30, plan(3, 7, "shield", "rocket"), { birds: 3 }],
-  ["drops", 40, 435, 364, 265, 0, plan(3, 5, "magnet", "shield", "giant"), { birds: 4, bolts: 5 }],
+  ["drops", 80, 435, 364, 265, 0, plan(3, 5, "magnet", "shield", "giant"), { birds: 4, bolts: 5 }],
   ["perfects", 12, 425, 365, 250, 0, plan(3, 6, "slow", "shield"), { birds: 3, wind: 100 }],
   ["gates", 30, 450, 357, 280, 0, plan(2, 3, "lantern", "shield"), { bolts: 4, dark: 480 }],
   ["smashes", 13, 455, 358, 285, 0, plan(2, 4, "giant", "shield"), { birds: 2, bolts: 3 }],

@@ -96,6 +96,17 @@ export function drawHud(g: G, s: HudState, nowMs: number): void {
   });
 }
 
+/** Altın damladan yükselen puan yazıları. */
+export function drawPopups(g: G, list: ReadonlyArray<{ x: number; y: number; text: string; life: number }>): void {
+  g.textAlign = "center";
+  for (const p of list) {
+    g.globalAlpha = Math.min(1, p.life * 2.5);
+    const x = Math.max(90, Math.min(990, p.x));
+    candyText(g, p.text, x, p.y - 70 - (1 - p.life) * 130, 76, "#ffe04d");
+    g.globalAlpha = 1;
+  }
+}
+
 export function drawShouts(g: G, shouts: readonly Shout[], y: number): void {
   g.textAlign = "center";
   for (const s of shouts) {

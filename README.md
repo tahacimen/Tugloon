@@ -47,7 +47,7 @@ $env:Path = "C:\Program Files\nodejs;C:\Program Files\Git\cmd;" + $env:Path
 ```bash
 npm install
 npm run dev            # http://localhost:5173
-npm test               # başsız oynanış simülasyonu (137 kontrol)
+npm test               # başsız oynanış simülasyonu (141 kontrol)
 npm run probe          # ölçüm betiği — eşik kalibrasyonu için
 npm run build          # tsc --noEmit && vite build
 npm run android:sync   # build + native projeye kopyala

@@ -155,6 +155,16 @@ export const T = {
   VISUAL_R: 58,
   /** Damla toplama mesafesi (DB), balon merkezinden. */
   REACH: 96,
+  /** Damlanın puanı; altın damlanın puanı ve kaç damla sayıldığı. */
+  DROP_POINTS: 2,
+  GOLD_POINTS: 10,
+  GOLD_DROPS: 3,
+  /** Altın damla kaç kapıda bir çıkar ve düz yoldan ne kadar yanda durur (DB). */
+  GOLD_EVERY: 3,
+  GOLD_OFF_MIN: 110,
+  GOLD_OFF_MAX: 165,
+  /** Şimşek/kuş varsa altının ondan uzaklığı (DB). */
+  GOLD_CLEAR: 240,
   /** İlk güç kaçıncı kapıdan önce çıkar, sonra kaç kapıda bir (en az / en çok). */
   POWER_FIRST: 4,
   POWER_EVERY_MIN: 8,
@@ -176,7 +186,7 @@ export const T = {
   POWER_GRACE: 1,
   /** Yeni dünyaya solgun girilir; bu kadar damla renkleri tamamen geri getirir. */
   VIVID_MIN: 0.45,
-  VIVID_DROPS: 16,
+  VIVID_DROPS: 32,
   /** Renkler tamamlanınca verilen puan. */
   VIVID_BONUS: 5,
 

@@ -47,7 +47,7 @@ export class HazardField {
     this.list.length = 0;
   }
 
-  populate(barriers: readonly Barrier[]): void {
+  populate(barriers: readonly Barrier[], onAdd?: (h: Hazard) => void): void {
     if (this.bolts === 0 && this.birds === 0) return;
     for (const b of barriers) {
       if (b.serial <= this.lastSerial) continue;
@@ -67,14 +67,16 @@ export class HazardField {
       const off = bolt
         ? this.rng.range(T.BOLT_OFF_MIN, T.BOLT_OFF_MAX)
         : this.rng.range(T.BIRD_OFF_MIN, T.BIRD_OFF_MAX);
-      this.list.push({
+      const h: Hazard = {
         kind: bolt ? "bolt" : "bird",
         x: mid + side * off,
         y: b.y + T.THICKNESS / 2 + T.SPACING / 2,
         side,
         charge: 0,
         since: 0,
-      });
+      };
+      this.list.push(h);
+      onAdd?.(h);
     }
   }
 

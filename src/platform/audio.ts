@@ -100,6 +100,13 @@ export class Audio {
     this.tone(PENTATONIC[n % PENTATONIC.length]! * 1.5, 0.12, "sine", 0.09);
   }
 
+  /** Altın damla: parlak üç nota. */
+  gold(): void {
+    [0, 2, 4].forEach((i, n) => {
+      window.setTimeout(() => this.tone(PENTATONIC[i]! * 2, 0.22, "triangle", 0.12), n * 60);
+    });
+  }
+
   /** Güç alındı: iki basamaklı yükseliş. */
   power(): void {
     this.tone(392, 0.3, "triangle", 0.12);
