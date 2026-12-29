@@ -136,6 +136,20 @@ export const T = {
   /** Fener kaç saniye tam ışık verir. */
   LANTERN_TIME: 3,
 
+  // --------------------------------------------------- şimşek ve kuşlar (hikaye)
+  /** Uyarıdan çakmaya kadar süre ve çakmanın tehlikeli kaldığı süre (s). */
+  BOLT_WARN: 1.1,
+  BOLT_TIME: 0.2,
+  /** Sütunun yarı genişliği ve düz yoldan uzaklığı (DB). */
+  BOLT_HALF: 100,
+  BOLT_OFF_MIN: 70,
+  BOLT_OFF_MAX: 130,
+  /** Kuşun çarpışma yarıçapı, düz yoldan uzaklığı ve yatay eğimi. */
+  BIRD_R: 34,
+  BIRD_OFF_MIN: 60,
+  BIRD_OFF_MAX: 115,
+  BIRD_SLOPE: 0.45,
+
   // -------------------------------------------------------- damlalar ve güçler
   /** Balonun ÇİZİLEN yarıçapı (DB). Çarpışma HIT_R'dir; fark affedicilik payıdır. */
   VISUAL_R: 58,

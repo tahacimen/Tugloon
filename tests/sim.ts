@@ -45,6 +45,8 @@ import {
   recordStars,
   sceneFor,
 } from "../src/game/levels";
+import { chestProgress, chestReady, createChest, openChest, readChest } from "../src/game/chest";
+import { HazardField, hazardReach } from "../src/game/hazards";
 import { Night } from "../src/game/night";
 import { Wind } from "../src/game/wind";
 import { REPAIRS, canRepairAny, isFixed, isleDone, repair, starBalance } from "../src/game/isles";
@@ -533,7 +535,7 @@ section("10. World izleme alanları (gerçek oyun döngüsü)");
   const stubAudio = {
     unlock: noop, resume: noop, suspend: noop, setEnabled: noop, setWind: noop,
     pass: noop, perfect: noop, comboLost: noop, die: noop, record: noop, click: noop,
-    drop: noop, power: noop, smash: noop, shieldBreak: noop, hurt: noop, win: noop, gust: noop,
+    drop: noop, power: noop, smash: noop, shieldBreak: noop, hurt: noop, win: noop, gust: noop, thunder: noop,
     enabled: false,
   } as unknown as ConstructorParameters<typeof World>[1];
   const stubHaptics = {
@@ -1032,7 +1034,19 @@ section("14. Hikaye bölümleri");
       } else if (n && lamp && lamp.y > n.y) {
         aim = lamp.x;
       }
-      p.handleX = aim + miss - w.windPush * heed;
+      let want = aim + miss;
+      // Şimşek ve kuştan en yakın yana kaçar; rüzgârı umursamayan bunları da umursamaz.
+      const z = w.nextHazard;
+      // Önceki kapıdan çıkmadan kaçmaya başlamaz (kapı, tehlikenin 280 DB altındadır).
+      if (heed > 0 && z && z.dist < 265) {
+        const keep = z.reach + 38;
+        if (Math.abs(want - z.x) < keep) {
+          const near = want < z.x ? -1 : 1;
+          const spot = z.x + near * keep;
+          want = spot > 85 && spot < WORLD_W - 85 ? spot : z.x - near * keep;
+        }
+      }
+      p.handleX = want - w.windPush * heed;
       w.step(T.FIXED_DT);
     }
     out.time = i * T.FIXED_DT;
@@ -1069,8 +1083,8 @@ section("14. Hikaye bölümleri");
   );
 
   // Rüzgâr
-  const windy = LEVELS.filter((l) => l.wind > 0);
-  check("rüzgâr yalnız 2. dünyadan itibaren", windy.length > 0 && windy.every((l) => l.world > 0));
+  const windy = LEVELS.filter((l) => l.wind > 0 && l.world === 1);
+  check("rüzgâr yalnız 2. dünyadan itibaren", windy.length > 0 && LEVELS.every((l) => l.wind === 0 || l.world > 0));
   check(
     "rüzgârla tanışma bölümü, rüzgârı umursamayana da geçilebilir",
     [1, 2, 3, 4].every((s) => play(windy[0]!, 40, s, 0).stars > 0),
@@ -1125,7 +1139,7 @@ section("14. Hikaye bölümleri");
 
   // Gece
   const dark = LEVELS.filter((l) => l.dark > 0);
-  check("gece yalnız 3. dünyada", dark.length === LEVELS_PER_WORLD && dark.every((l) => l.world === 2));
+  check("gece 3. dünyadan itibaren", dark.length >= LEVELS_PER_WORLD && dark.every((l) => l.world >= 2));
   check(
     "her gece bölümünde fener var",
     dark.every((l) => l.powers?.kinds.includes("lantern")),
@@ -1133,7 +1147,7 @@ section("14. Hikaye bölümleri");
   {
     // Aynı bölüm, fenersiz: ışık hiç büyümeyince daha zor olmalı.
     const sum = (strip: boolean): number =>
-      dark.filter((l) => l.goal === "gates").reduce((n, l) => {
+      dark.filter((l) => l.goal === "gates" && l.world === 2).reduce((n, l) => {
         const lv = strip ? { ...l, powers: null } : { ...l, powers: { ...l.powers!, kinds: ["lantern"] as const } };
         for (let s = 1; s <= 12; s++) n += play(lv, 130, s).stars;
         return n;
@@ -1154,6 +1168,51 @@ section("14. Hikaye bölümleri");
     check("gündüz her yer görünür", nt.sees(5000, -5000));
   }
   check("fener sonsuz modda çıkmaz", !POWERS.includes("lantern"));
+
+  // Şimşek ve kuşlar
+  for (const [key, world, name] of [["bolts", 3, "şimşekten"], ["birds", 4, "kuştan"]] as const) {
+    const set = LEVELS.filter((l) => l[key] > 0);
+    check(`${name} kaçılan bölümler ${world + 1}. dünyadan itibaren`, set.length >= 8 && set.every((l) => l.world >= world));
+    const only = set.filter((l) => l.wind === 0 && l.dark === 0 && l.world === world);
+    const sum = (heed: number): number =>
+      only.reduce((n, l) => n + [1, 2, 3, 4].reduce((m, s) => m + play(l, 50, s, heed).stars, 0), 0);
+    const [dodge, blind] = [sum(1), sum(0)];
+    check(`${name} kaçan daha çok yıldız alıyor`, dodge > blind * 1.2, `kaçan ${dodge}, kaçmayan ${blind} / ${only.length * 12}`);
+  }
+  {
+    // Tehlike hiçbir zaman kapıyla aynı hizada değil ve her zaman kaçacak yer var.
+    const rng = createRng(3);
+    const field = new BarrierField(rng);
+    field.pace = LEVELS[47]!.pace;
+    field.reset(WORLD_H);
+    const hz = new HazardField();
+    hz.reset(3, 2, 3);
+    let near = Infinity;
+    let room = Infinity;
+    let warn = Infinity;
+    let since = 0;
+    let n = 0;
+    const by = WORLD_H * T.BALLOON_Y;
+    for (let i = 0; i < 120 * 120; i++) {
+      field.advance(T.FIXED_DT, 0, by, WORLD_H);
+      hz.populate(field.list);
+      const struck = hz.step(field.pace.speed(0) * T.FIXED_DT, T.FIXED_DT, field.pace.speed(0), by, WORLD_H);
+      const bolt = hz.list.find((h) => h.kind === "bolt" && h.charge > 0 && h.charge < 1);
+      since = bolt ? since + T.FIXED_DT : struck ? since : 0;
+      if (struck) {
+        n++;
+        warn = Math.min(warn, since);
+        for (const b of field.list) near = Math.min(near, Math.abs(b.y + T.THICKNESS / 2 - by));
+      }
+      for (const h of hz.list) {
+        const r = hazardReach(h.kind) + T.HIT_R;
+        room = Math.min(room, Math.max(h.x - r, WORLD_W - h.x - r));
+      }
+    }
+    check("şimşek kapı hizasında düşmüyor", n > 20 && near > 200, `en yakın kapı ${near.toFixed(0)} DB`);
+    check("şimşek en az 1 s önceden belli", warn >= 1, `${warn.toFixed(2)} s`);
+    check("tehlikenin yanında hep yer var", room > 250, `${room.toFixed(0)} DB`);
+  }
 
   // Canlar: hep duvara süren oyuncu kaybeder; yıldız ve rozet almaz.
   {
@@ -1229,7 +1288,7 @@ section("15. Ada onarımı");
   check("yıldız harcanır, bölümdeki yıldız kalır", starBalance(st) === 0 && st.stars[0] === 3);
   check("aynı parça iki kez alınmaz", !repair(st, 0, 0));
   check("her açık dünyanın adası var", REPAIRS.length === OPEN_WORLDS && SCENES.filter((s) => s.restored !== undefined).length === OPEN_WORLDS);
-  check("olmayan parça/dünya güvenli", !repair(st, 0, 9) && !repair(st, 4, 0) && !isleDone(st, 4));
+  check("olmayan parça/dünya güvenli", !repair(st, 0, 9) && !repair(st, 9, 0) && !isleDone(st, 9));
 
   const totals = REPAIRS.map((parts) => parts.reduce((n, r) => n + r.cost, 0));
   const total = totals[0]!;
@@ -1255,7 +1314,32 @@ section("15. Ada onarımı");
     "Çilek yalnızca ada bitince açılır",
     !isUnlocked(berry, BADGES.length) && isUnlocked(berry, 0, (w) => isleDone(st, w)),
   );
+  check("her adanın bir kostümü var", REPAIRS.every((_, w) => SKINS.filter((s) => s.island === w).length === 1));
   check("her onarımın bir çizimi var", REPAIRS.every((r, w) => ISLE_PARTS[w]!.length === r.length));
+}
+
+// ----------------------------------------------------------- 16. günlük sandık
+
+section("16. Günlük sandık");
+{
+  const c = createChest();
+  check("oyun oynamadan açılmaz", !chestReady(c, "2026-01-01") && !openChest(c, "2026-01-01") && c.count === 0);
+  c.played = "2026-01-01";
+  check("oynayınca bir kez açılır", openChest(c, "2026-01-01") && !openChest(c, "2026-01-01") && c.count === 1);
+  check("ertesi gün yine oynamak gerekir", !chestReady(c, "2026-01-02"));
+  c.played = "2026-02-20";
+  check("gün kaçırmak ilerlemeyi silmez", openChest(c, "2026-02-20") && c.count === 2);
+
+  const goals = SKINS.filter((s) => s.chests !== undefined).map((s) => s.chests!);
+  check("sandık kostümleri artan sırada", goals.length === 3 && goals.every((g, i) => i === 0 || g > goals[i - 1]!));
+  const at = (n: number): string => JSON.stringify(chestProgress(n, goals));
+  check(
+    "parça sayacı doğru",
+    at(0) === '{"index":0,"have":0,"need":3}' && at(3) === '{"index":1,"have":0,"need":5}' && at(15) === "null",
+  );
+  const bee = SKINS.find((s) => s.chests === 3)!;
+  check("kostüm sandıkla açılır, rozetle değil", !isUnlocked(bee, 99) && !isUnlocked(bee, 0, () => true, 2) && isUnlocked(bee, 0, undefined, 3));
+  check("bozuk sandık kaydı güvenli", readChest({ count: "x", opened: 5 }).count === 0 && readChest(null).opened === "");
 }
 
 console.log(

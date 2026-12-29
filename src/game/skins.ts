@@ -17,9 +17,11 @@ export interface Skin {
   knot: string;
   gloss: string;
   /** Üstüne çizilen kostüm. */
-  decor?: "strawberry" | "melon" | "lantern";
+  decor?: "strawberry" | "melon" | "lantern" | "captain" | "crown" | "bee" | "panda" | "rainbow";
   /** Rozet yerine bu dünyanın adası onarılınca açılır. */
   island?: number;
+  /** Rozet yerine bu kadar günlük sandıkla açılır (artan sırada). */
+  chests?: number;
 }
 
 export const SKINS: readonly Skin[] = [
@@ -101,6 +103,61 @@ export const SKINS: readonly Skin[] = [
     decor: "lantern",
     island: 2,
   },
+  {
+    id: "kaptan",
+    need: 0,
+    inner: "#8FC2FF",
+    mid: "#2F6BEB",
+    outer: "#12308F",
+    knot: "#12308F",
+    gloss: "rgba(225,240,255,.8)",
+    decor: "captain",
+    island: 3,
+  },
+  {
+    id: "kral",
+    need: 0,
+    inner: "#FFD9FB",
+    mid: "#C56BFF",
+    outer: "#6A1FD0",
+    knot: "#6A1FD0",
+    gloss: "rgba(255,240,255,.85)",
+    decor: "crown",
+    island: 4,
+  },
+  {
+    id: "ari",
+    need: 0,
+    inner: "#FFF3A0",
+    mid: "#FFC91F",
+    outer: "#E08A00",
+    knot: "#3A1E0A",
+    gloss: "rgba(255,252,225,.85)",
+    decor: "bee",
+    chests: 3,
+  },
+  {
+    id: "panda",
+    need: 0,
+    inner: "#FFFFFF",
+    mid: "#F1F3FA",
+    outer: "#B9C0D6",
+    knot: "#2A2438",
+    gloss: "rgba(255,255,255,.9)",
+    decor: "panda",
+    chests: 8,
+  },
+  {
+    id: "gokkusagi",
+    need: 0,
+    inner: "#FFFFFF",
+    mid: "#FFE3F2",
+    outer: "#E58AD0",
+    knot: "#7A3FE0",
+    gloss: "rgba(255,255,255,.85)",
+    decor: "rainbow",
+    chests: 15,
+  },
 ];
 
 export const DEFAULT_SKIN = SKINS[0]!;
@@ -113,7 +170,9 @@ export function isUnlocked(
   skin: Skin,
   badgeCount: number,
   isleDone: (world: number) => boolean = () => false,
+  chests = 0,
 ): boolean {
+  if (skin.chests !== undefined) return chests >= skin.chests;
   if (skin.island !== undefined) return isleDone(skin.island);
   return badgeCount >= skin.need;
 }

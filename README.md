@@ -47,7 +47,7 @@ $env:Path = "C:\Program Files\nodejs;C:\Program Files\Git\cmd;" + $env:Path
 ```bash
 npm install
 npm run dev            # http://localhost:5173
-npm test               # başsız oynanış simülasyonu (121 kontrol)
+npm test               # başsız oynanış simülasyonu (137 kontrol)
 npm run probe          # ölçüm betiği — eşik kalibrasyonu için
 npm run build          # tsc --noEmit && vite build
 npm run android:sync   # build + native projeye kopyala
@@ -63,7 +63,7 @@ ses dosyası yok: her şey kodla çiziliyor ve sentezleniyor.
 src/
   core/      loop (sabit timestep) · input · rng
   game/      tuning · balloon · barriers · collision · scoring · world
-             items (damlalar, güçler) · levels (hikaye) · isles (ada onarımı) · wind (rüzgâr) · night (gece) · badges · skins · daily
+             items (damlalar, güçler) · levels (hikaye) · isles (ada onarımı) · wind (rüzgâr) · night (gece) · hazards (şimşek, kuş) · chest (günlük sandık) · badges · skins · daily
   render/    art (karakterler, adalar, kapılar) · bands · parallax
              entities · hud · stage (menü, harita, konuşma) · particles
   platform/  audio (WebAudio sentez) · haptics (Capacitor) · ads (AdMob) · storage

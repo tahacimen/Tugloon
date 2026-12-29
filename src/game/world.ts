@@ -10,6 +10,7 @@ import { Particles } from "../render/particles";
 import {
   type IsleView, type MapView, type TalkView, drawIsleScene, drawMap, drawMenuStage, drawTalk, islePlace,
 } from "../render/stage";
+import { drawHazard } from "../render/hazards";
 import { drawNight } from "../render/night";
 import { drawBlower, drawWind, drawWindArrows } from "../render/wind";
 import type { Audio } from "../platform/audio";
@@ -40,6 +41,7 @@ import { HEARTS, type Level } from "./levels";
 import { balloonHitsBarrier } from "./collision";
 import { type Score, createScore, registerPass, registerSmash, resetScore } from "./scoring";
 import { DEFAULT_SKIN, type Skin } from "./skins";
+import { HazardField, birdX, hazardReach } from "./hazards";
 import { Night } from "./night";
 import { Wind } from "./wind";
 import { ENDLESS, T, WORLD_W, comboMultiplier } from "./tuning";
@@ -77,6 +79,8 @@ export class World {
   skin: Skin = DEFAULT_SKIN;
   /** Ayarlardan kapatılabilir: ekran sarsıntısı, yakınlaşma ve vuruş anı. */
   motion = true;
+  /** Hikaye bitti: Gümbür menüde artık gülüyor. */
+  friends = false;
   /** Menüde karakterlerin duracağı boşluk (DB) — arayüzden ölçülür. */
   menuStage = { top: 300, bottom: 900 };
   /** Bu koşuda toplanan damla. */
@@ -102,6 +106,7 @@ export class World {
   private particles = new Particles();
   private wind = new Wind();
   private night = new Night();
+  private hazards = new HazardField();
 
   private worldH = 1920;
   private balloonY = 1267;
@@ -201,6 +206,15 @@ export class World {
     return best;
   }
 
+  /** Balonun üstündeki en yakın tehlike: geçeceği X, etki mesafesi, kalan yol — testler kullanır. */
+  get nextHazard(): { x: number; reach: number; dist: number } | null {
+    for (const h of this.hazards.list) {
+      const dist = this.balloonY - h.y;
+      if (dist > -60) return { x: birdX(h, h.y), reach: hazardReach(h.kind), dist };
+    }
+    return null;
+  }
+
   /** Menü sahnesi: bariyersiz, ölümsüz, sadece süzülen balon. */
   enterMenu(): void {
     this.resetRun();
@@ -243,6 +257,7 @@ export class World {
       this.parallax.reset(this.worldH, this.level.world);
       this.wind.reset(opts.seed, this.level.wind);
       this.night.reset(this.level.dark);
+      this.hazards.reset(opts.seed, this.level.bolts, this.level.birds);
     } else {
       this.items.reset(opts.seed);
     }
@@ -259,6 +274,7 @@ export class World {
     this.particles.clear();
     this.wind.reset(0, 0);
     this.night.reset(0);
+    this.hazards.reset(0, 0, 0);
     this.clearPowers();
     this.shouts.length = 0;
     this.drops = 0;
@@ -446,6 +462,19 @@ export class World {
         // Kalkan ya da can harcandı: aynı kapıya ikinci kez çarpılmasın.
         b.broken = true;
         break;
+      }
+    }
+
+    this.hazards.populate(this.field.list);
+    if (this.hazards.step(speed * worldDt, dt, speed, this.balloonY, this.worldH)) {
+      this.audio.thunder();
+      this.shake = Math.max(this.shake, 0.55);
+    }
+    // invuln, `immune` değil: bu adımda kapıya çarpıldıysa ikinci can gitmesin.
+    if (this.invuln <= 0 && !this.smashing && this.hazards.hits(this.balloon.x, this.balloonY)) {
+      if (!this.spendShield()) {
+        this.hit("barrier");
+        if (this.phase !== "play") return;
       }
     }
 
@@ -759,7 +788,7 @@ export class World {
 
     if (this.phase === "menu") {
       this.particles.draw(g);
-      drawMenuStage(g, this.menuStage.top, this.menuStage.bottom, this.skin, nowMs);
+      drawMenuStage(g, this.menuStage.top, this.menuStage.bottom, this.skin, nowMs, this.friends);
       g.setTransform(1, 0, 0, 1, 0, 0);
       return;
     }
@@ -793,6 +822,10 @@ export class World {
       if (this.phase !== "won") drawBlower(g, this.wind, h, nowMs, (900 - this.night.radius) / 300);
       // Güçler ve fenerler karanlıkta da parlar: nereye gidileceği belli olsun.
       if (this.phase !== "won") for (const it of this.items.list) if (it.power) drawItem(g, it, this.skin, nowMs);
+    }
+
+    if (this.phase !== "won") {
+      for (const z of this.hazards.list) drawHazard(g, z, this.balloonY, h, nowMs);
     }
 
     if (this.phase !== "dead") {

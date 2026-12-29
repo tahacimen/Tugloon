@@ -11,14 +11,14 @@ import {
  * Menü düğmelerinin üstünde kalan boşluğa sığacak şekilde ölçeklenir; boşluk
  * çok azsa (kısa ekran) sahne küçülür ama taşmaz.
  */
-export function drawMenuStage(g: G, top: number, bottom: number, skin: Skin, nowMs: number): void {
+export function drawMenuStage(g: G, top: number, bottom: number, skin: Skin, nowMs: number, friends = false): void {
   const H = 560;
   const s = Math.min(1.35, (bottom - top) / H);
   if (s < 0.25) return;
   const t = nowMs / 1000;
 
   at(g, WORLD_W / 2, bottom - 128 * s, s, () => {
-    gumbur(g, 285, -330 + Math.sin(t * 0.9) * 12, 0.78);
+    gumbur(g, 285, -330 + Math.sin(t * 0.9) * 12, 0.78, friends);
 
     at(g, 0, 0, 1.25, () => ISLANDS[0]!(g));
 
@@ -176,7 +176,7 @@ export interface IsleView {
 }
 
 /** Ada bitince Mina'nın durduğu yer (dünya başına), onarılanları örtmesin. */
-const MINA_X = [-5, -100, -42];
+const MINA_X = [-5, -100, -42, -48, -96];
 
 /** Adanın ekrandaki yeri; kıvılcımlar da aynı dönüşümü kullanır. */
 export function islePlace(v: IsleView): { x: number; y: number; s: number } {

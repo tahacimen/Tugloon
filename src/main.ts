@@ -32,6 +32,7 @@ import {
   worldStars,
 } from "./game/levels";
 import { REPAIRS, canRepairAny, isFixed, isleDone, repair, starBalance } from "./game/isles";
+import { chestProgress, chestReady, openChest } from "./game/chest";
 import type { Score } from "./game/scoring";
 import { SKINS, isUnlocked, skinById } from "./game/skins";
 import { type RopeMode, T, WORLD_W, applyRope } from "./game/tuning";
@@ -53,7 +54,7 @@ import { ads } from "./platform/ads";
 import { Audio } from "./platform/audio";
 import { Haptics } from "./platform/haptics";
 import { load, save } from "./platform/storage";
-import { goalIcon, star, tugi } from "./render/art";
+import { chest, goalIcon, star, tugi } from "./render/art";
 import { BANDS, bandIndex } from "./render/bands";
 import { MAP_POINTS } from "./render/stage";
 
@@ -63,6 +64,13 @@ if (!g) throw new Error("Canvas 2D bağlamı alınamadı.");
 
 const overlay = must<HTMLDivElement>("overlay");
 const viewMain = must<HTMLDivElement>("view-main");
+const tChest = must<HTMLButtonElement>("t-chest");
+const viewChest = must<HTMLDivElement>("view-chest");
+const chestTitle = must<HTMLHeadingElement>("chest-title");
+const chestArt = must<HTMLCanvasElement>("chest-art");
+const chestText = must<HTMLParagraphElement>("chest-text");
+const chestPieces = must<HTMLParagraphElement>("chest-pieces");
+const chestOpen = must<HTMLButtonElement>("chest-open");
 const viewBadges = must<HTMLDivElement>("view-badges");
 const viewStats = must<HTMLDivElement>("view-stats");
 const ovTitle = must<HTMLHeadingElement>("ov-title");
@@ -294,7 +302,7 @@ function showToast(message: string): void {
 
 // -------------------------------------------------------------------- ekranlar
 
-type View = "map" | "isle" | "level" | "talk" | "main" | "badges" | "stats" | "settings";
+type View = "chest" | "map" | "isle" | "level" | "talk" | "main" | "badges" | "stats" | "settings";
 
 /** view-main üzerindeki geçerli ekranı dile göre yeniden boyar (dil değişince). */
 let repaint: () => void = () => {};
@@ -308,6 +316,7 @@ function showView(v: View): void {
   viewIsle.hidden = v !== "isle";
   viewLevel.hidden = v !== "level";
   viewTalk.hidden = v !== "talk";
+  viewChest.hidden = v !== "chest";
   viewBadges.hidden = v !== "badges";
   viewStats.hidden = v !== "stats";
   viewSettings.hidden = v !== "settings";
@@ -315,6 +324,7 @@ function showView(v: View): void {
 
 function showMenu(): void {
   world.enterMenu();
+  world.friends = state.story.seen.includes("finale");
   clearToasts();
   overlay.hidden = false;
   pauseBtn.hidden = true;
@@ -433,6 +443,9 @@ function paintMenu(): void {
   ovStatsBtn.textContent = t().stats;
   ovSecondary.hidden = true;
   toggles(true);
+  tChest.hidden = false;
+  tChest.textContent = t().chest;
+  tChest.classList.toggle("is-ready", chestGoal() !== null && chestReady(state.chest, dayKey()));
 }
 
 function dailyLabel(): string {
@@ -662,6 +675,19 @@ function drawStars(c: HTMLCanvasElement, n: number): void {
   }
 }
 
+/** Bölüm kartındaki uyarı: tek tehlikede ne yapılacağı, birden fazlaysa listesi. */
+function dangerHint(level: Level): string {
+  const list = (["wind", "dark", "bolts", "birds"] as const).filter((k) => level[k] > 0);
+  if (list.length > 1) return t().mixHint(list.map((k) => t().dangerName[k]));
+  switch (list[0]) {
+    case "wind": return t().windHint;
+    case "dark": return t().nightHint;
+    case "bolts": return t().boltHint;
+    case "birds": return t().birdHint;
+    default: return t().heartsHint;
+  }
+}
+
 /** Bölüm kartı. `result` verilirse sonuç (0 = kaybetti), yoksa başlangıç kartı. */
 function showLevel(level: Level, result: number | null = null): void {
   overlay.hidden = false;
@@ -690,11 +716,7 @@ function showLevel(level: Level, result: number | null = null): void {
       ? t().winText[(result as 1 | 2 | 3) - 1]!
       : result === 0
         ? t().almost(Math.min(done, level.count), level.count)
-        : level.dark > 0
-          ? level.wind > 0 ? t().stormHint : t().nightHint
-        : level.wind > 0
-          ? t().windHint
-          : t().heartsHint;
+        : dangerHint(level);
 
     lvPrimary.textContent = won ? (next ? t().next : t().go) : result === 0 ? t().retry : t().play;
     lvPrimary.onclick = () => {
@@ -777,7 +799,7 @@ function showTalk(scene: Scene, then: () => void): void {
   repaint = () => {
     const who = scene.speakers[line]!;
     world.talkView.speaker = who;
-    world.talkView.happy = scene.happy === true;
+    world.talkView.happy = scene.happy === true || state.story.seen.includes("finale");
     talkBox.dataset.who = who;
     talkName.textContent = t().speakers[who];
     talkText.textContent = t().scenes[scene.id][line] ?? "";
@@ -799,6 +821,82 @@ function showTalk(scene: Scene, then: () => void): void {
   repaint();
   talkNext.focus({ preventScroll: true });
 }
+
+// ------------------------------------------------------------- günlük sandık
+
+/** Sandıktan çıkan kostümler, açılış sırasıyla. */
+const CHEST_SKINS = SKINS.filter((s) => s.chests !== undefined);
+const CHEST_GOALS = CHEST_SKINS.map((s) => s.chests!);
+
+function chestGoal(): ReturnType<typeof chestProgress> {
+  return chestProgress(state.chest.count, CHEST_GOALS);
+}
+
+/** @param gift Az önce tamamlanan kostüm (varsa sandığın üstünde gösterilir). */
+function drawChest(open: number, gift: (typeof SKINS)[number] | null): void {
+  const g = chestArt.getContext("2d");
+  if (!g) return;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, chestArt.width, chestArt.height);
+  if (open === 0) {
+    chest(g, 260, 235, 2.4, 0);
+    return;
+  }
+  chest(g, 260, 310, 1.75, open);
+  if (gift) tugi(g, 260, 130, 82, gift, { mood: "happy" });
+  else star(g, 260, 130, 62);
+}
+
+function showChest(): void {
+  showView("chest");
+  let opened = false;
+  let gift: (typeof SKINS)[number] | null = null;
+
+  repaint = () => {
+    const goal = chestGoal();
+    const ready = goal !== null && chestReady(state.chest, dayKey());
+    chestTitle.textContent = t().chestTitle;
+    chestText.textContent = gift
+      ? t().newCostume(skinName(gift.id))
+      : goal === null
+        ? t().chestAll
+        : ready
+          ? t().chestReady
+          : state.chest.opened === dayKey() ? t().chestTomorrow : t().chestLocked;
+    chestPieces.textContent = goal
+      ? t().chestPieces(skinName(CHEST_SKINS[goal.index]!.id), goal.have, goal.need)
+      : "";
+    chestOpen.hidden = !ready;
+    chestOpen.textContent = t().chestOpen;
+    drawChest(opened ? 1 : 0, gift);
+  };
+  chestOpen.onclick = () => {
+    audio.unlock();
+    if (!openChest(state.chest, dayKey())) return;
+    opened = true;
+    gift = CHEST_SKINS.find((s) => s.chests === state.chest.count) ?? null;
+    if (gift) {
+      state.skin = gift.id;
+      world.skin = gift;
+    }
+    save(state);
+    audio.win();
+    haptics.fire("medium");
+    // Sınıfı yeniden takmak animasyonu baştan başlatır.
+    chestArt.classList.remove("is-open");
+    void chestArt.offsetWidth;
+    chestArt.classList.add("is-open");
+    repaint();
+  };
+  chestArt.classList.remove("is-open");
+  repaint();
+}
+
+tChest.addEventListener("click", () => {
+  audio.unlock();
+  audio.click();
+  showChest();
+});
 
 ovEndless.addEventListener("click", () => {
   audio.unlock();
@@ -857,6 +955,7 @@ function commitRun(): void {
   }
   if (!story) state.bestCombo = Math.max(state.bestCombo, score.bestCombo);
   if (!state.onboarded) state.onboarded = true;
+  state.chest.played = dayKey();
   save(state);
 
   // Kümülatif rozetler (100 oyun, 1000 bariyer) ancak sayaçlar artınca tetiklenir.
@@ -999,7 +1098,7 @@ function renderSkins(): void {
   skinList.replaceChildren();
 
   for (const skin of SKINS) {
-    const open = isUnlocked(skin, unlocked.size, (w) => isleDone(state.story, w));
+    const open = isUnlocked(skin, unlocked.size, (w) => isleDone(state.story, w), state.chest.count);
     const cell = document.createElement("button");
     cell.type = "button";
     cell.className = "skin-cell";
@@ -1008,7 +1107,7 @@ function renderSkins(): void {
     cell.innerHTML =
       `<canvas class="skin-cell__ball" width="128" height="144" aria-hidden="true"></canvas>` +
       `<span class="skin-cell__name">${escapeHtml(skinName(skin.id))}</span>` +
-      `<span class="skin-cell__req">${open ? t().open : skin.island !== undefined ? t().needIsland(bandName(skin.island)) : t().needBadges(skin.need)}</span>`;
+      `<span class="skin-cell__req">${open ? t().open : skin.chests !== undefined ? t().needChests(skin.chests) : skin.island !== undefined ? t().needIsland(bandName(skin.island)) : t().needBadges(skin.need)}</span>`;
 
     const face = cell.querySelector("canvas")?.getContext("2d");
     if (face) tugi(face, 64, 64, 52, skin);

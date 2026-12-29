@@ -61,6 +61,7 @@
           <div class="toggles">
             <button id="t-sound" class="toggle" type="button" aria-pressed="true">Ses</button>
             <button id="t-haptic" class="toggle" type="button" aria-pressed="true">Titreşim</button>
+            <button id="t-chest" class="toggle toggle--chest" type="button">Sandık</button>
             <button id="t-settings" class="toggle toggle--settings" type="button" aria-label="Ayarlar">⚙</button>
           </div>
         </div>
@@ -132,6 +133,16 @@
           <div id="badge-list" class="badge-list"></div>
           <h2 id="balloons-title" class="sheet-title">Balonlar</h2>
           <div id="skin-list" class="skin-list"></div>
+          <button class="btn back-btn" type="button" data-back>Geri</button>
+        </div>
+
+        <!-- günlük sandık -->
+        <div id="view-chest" class="panel" hidden>
+          <h2 id="chest-title" class="sheet-title"></h2>
+          <canvas id="chest-art" class="chest-art" width="520" height="440" aria-hidden="true"></canvas>
+          <p id="chest-text" role="status"></p>
+          <p id="chest-pieces" class="chest-pieces"></p>
+          <button id="chest-open" class="btn btn--primary" type="button"></button>
           <button class="btn back-btn" type="button" data-back>Geri</button>
         </div>
 

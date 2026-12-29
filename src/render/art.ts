@@ -52,7 +52,7 @@ export function box(g: G, x: number, y: number, w: number, h: number, r: number,
   g.fill();
 }
 
-function poly(g: G, f: Paint, ...p: number[]): void {
+export function poly(g: G, f: Paint, ...p: number[]): void {
   g.fillStyle = f;
   g.beginPath();
   for (let i = 0; i < p.length; i += 2) g.lineTo(p[i]!, p[i + 1]!);
@@ -172,6 +172,14 @@ export function tugi(g: G, x: number, y: number, r: number, skin: Skin, pose: Po
 
   at(g, x, y, r / 50, () => {
     g.rotate(pose.tilt ?? 0);
+    if (skin.decor === "panda") {
+      for (const k of [-1, 1]) oval(g, k * 34, -44, 16, 16, "#2a2438");
+    } else if (skin.decor === "bee") {
+      for (const k of [-1, 1]) {
+        oval(g, k * 56, -4, 24, 14, "#ffffffc0", k * -0.5);
+        oval(g, k * 52, 14, 17, 10, "#ffffff90", k * 0.35);
+      }
+    }
     poly(g, skin.knot, -9, 50, 9, 50, 14, 63, -14, 63);
     g.fillStyle = rad(g, 0, 0, 54, skin.inner, skin.mid, skin.outer);
     body();
@@ -211,6 +219,16 @@ export function tugi(g: G, x: number, y: number, r: number, skin: Skin, pose: Po
       box(g, -40, -56, 80, 13, 2, "#d3123a");
       box(g, -40, 38, 80, 20, 2, "#d3123a");
       box(g, -40, 36, 80, 3.5, 0, "#ffd92e");
+    } else if (skin.decor === "captain") {
+      for (const y of [28, 41]) box(g, -52, y, 104, 6.5, 0, "#fff");
+    } else if (skin.decor === "bee") {
+      for (const y of [27, 43]) box(g, -52, y, 104, 9, 0, "#3a1e0a");
+    } else if (skin.decor === "panda") {
+      for (const k of [-1, 1]) oval(g, k * 18, 1, 16, 19, "#2a2438", k * 0.35);
+    } else if (skin.decor === "rainbow") {
+      for (let i = 0; i < 6; i++) box(g, -52, -54 + i * 18.5, 104, 19, 0, `${rainbow(i)}d0`);
+    } else if (skin.decor === "crown") {
+      for (const [x, y] of [[-34, 14], [33, 20], [-20, 34], [16, 40], [0, 28]] as const) star(g, x, y, 5);
     }
     box(g, -60, -34, 120, 9, 0, "#7a3a12");
     g.restore();
@@ -225,6 +243,26 @@ export function tugi(g: G, x: number, y: number, r: number, skin: Skin, pose: Po
     } else if (skin.decor === "lantern") {
       stroke(g, 0, -57, 8, Math.PI, TAU, "#ffd92e", 4);
       for (const k of [-6, 0, 6]) box(g, k - 1.5, 62, 3, 15, 1, "#ffd92e");
+    } else if (skin.decor === "captain") {
+      oval(g, 0, -66, 33, 14, "#fff");
+      box(g, -25, -64, 50, 15, 4, "#12308f");
+      oval(g, 0, -48, 28, 5, "#0b1f63");
+      star(g, 0, -58, 7);
+    } else if (skin.decor === "crown") {
+      poly(g, "#e08a00", -26, -46, -31, -78, -14, -64, 0, -86, 14, -64, 31, -78, 26, -46);
+      poly(g, "#ffd92e", -23, -49, -27, -71, -13, -59, 0, -79, 13, -59, 27, -71, 23, -49);
+      oval(g, 0, -57, 4.5, 5, "#ff3d81");
+      for (const k of [-1, 1]) oval(g, k * 14, -54, 3, 3.5, "#2fc0ff");
+    } else if (skin.decor === "bee") {
+      for (const k of [-1, 1]) {
+        g.strokeStyle = "#3a1e0a";
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(k * 7, -51);
+        g.quadraticCurveTo(k * 9, -68, k * 19, -70);
+        g.stroke();
+        oval(g, k * 20, -70, 4.5, 4.5, "#3a1e0a");
+      }
     }
 
     oval(g, -25, -36, 8, 12, skin.gloss, 0.75);
@@ -235,7 +273,7 @@ export function tugi(g: G, x: number, y: number, r: number, skin: Skin, pose: Po
       oval(g, s * 15 - 4, -34, 3, 3.6, "#fff");
       // Göz
       if (pose.mood === "happy") {
-        stroke(g, s * 16, 2, 7, Math.PI, TAU, "#3a0d34", 4.5);
+        stroke(g, s * 16, 2, 7, Math.PI, TAU, skin.decor === "panda" ? "#fff" : "#3a0d34", 4.5);
       } else {
         oval(g, s * 16, -1, 10.5, 13, "#fff");
         oval(g, s * 16 + look, 1, 6.6, 8.6, "#3a0d34");
@@ -577,6 +615,13 @@ const dome = (g: G, x: number, s: number, c: string, d: string, t: number): void
     box(g, -14, -40, 28, 44, 14, "#8b2b52");
   });
 
+/** Saray kulesi: üç yüzlü kristal. */
+const crystal = (g: G, x: number, w: number, h: number, a: string, b: string): void => {
+  poly(g, a, x - w, 0, x - w * 0.8, -h * 0.7, x, -h, x, 4);
+  poly(g, b, x, 4, x, -h, x + w * 0.8, -h * 0.7, x + w, 0);
+  poly(g, "#fff9", x - w * 0.35, -8, x - w * 0.3, -h * 0.62, x - w * 0.05, -h * 0.8, x - w * 0.05, -8);
+};
+
 /**
  * Onarılabilen adaların parçaları; sıra isles.ts'teki REPAIRS ile aynıdır.
  * t = saniye: onarılmış parçalar canlıdır (değirmen döner, su akar).
@@ -744,6 +789,115 @@ export const ISLE_PARTS: ReadonlyArray<readonly IslePart[]> = [
       draw: (g) => house(g, 0, 2, 1.5, "#ffe4fb", "#5b2be0"),
     },
   ],
+  // Yıldız Limanı
+  [
+    {
+      z: 1, grows: false, at: [0, 0],
+      draw: (g) => {
+        rock(g, "#38c6d9", "#0d7fae");
+        oval(g, -20, 2, 150, 22, "#ffe2a0");
+        for (const [x, y, c] of [[-70, 14, "#ff7ab0"], [30, 17, "#fff"], [90, 10, "#ff9320"]] as const) star(g, x, y, 6, c, "#c26a00");
+      },
+    },
+    {
+      z: 6, grows: false, at: [-150, 20],
+      draw: (g, t) => {
+        [[-158, 22, 0.85, "#ffd02e"], [-88, 32, 0.6, "#ff5b9a"]].forEach(([x, y, s, c], i) =>
+          at(g, x as number, (y as number) + Math.sin(t * 1.8 + i * 2) * 2.5, s as number, () => {
+            g.rotate(Math.sin(t * 1.3 + i) * 0.05);
+            poly(g, "#8a4a1c", -40, -10, 40, -10, 26, 14, -28, 14);
+            poly(g, "#fff", -2, -14, -2, -74, 34, -18);
+            poly(g, c as string, -6, -14, -6, -60, -30, -18);
+          }),
+        );
+      },
+    },
+    {
+      z: 3, grows: true, at: [-105, -50],
+      draw: (g) => house(g, -105, 2, 1, "#d8f3ff", "#ff7a2b"),
+    },
+    {
+      z: 5, grows: false, at: [130, 14],
+      draw: (g, t) => {
+        for (const x of [92, 128, 164, 196]) box(g, x, 8, 7, 38, 2, "#7a3a12");
+        for (let i = 0; i < 9; i++) box(g, 80 + i * 14, 2, 12, 13, 2, i % 2 ? "#c98544" : "#b87233");
+        // Martı
+        const y = -8 + Math.sin(t * 2) * 1.5;
+        oval(g, 178, y, 11, 7, "#fff");
+        oval(g, 187, y - 7, 5.5, 5.5, "#fff");
+        poly(g, "#ff9320", 191, y - 8, 199, y - 6, 191, y - 4);
+        oval(g, 188.5, y - 8, 1.3, 1.6, "#241352");
+        poly(g, "#9fb6d8", 170, y - 3, 184, y - 1, 166, y + 3);
+      },
+    },
+    {
+      z: 4, grows: true, at: [20, -110],
+      draw: (g, t) => {
+        at(g, 20, 2, 1.25, () => {
+          // Dönen ışık: huzme daralıp genişleyerek yön değiştirir.
+          const c = Math.cos(t * 0.9);
+          const len = 150 * c;
+          poly(g, "#fff3a060", 0, -144, len, -144 - 46, len, -144 + 46, 0, -130);
+          poly(g, "#fff", -26, 0, -17, -118, 17, -118, 26, 0);
+          poly(g, "#ff3d5e", -23, -36, -20, -70, 20, -70, 23, -36);
+          poly(g, "#0b2a7a33", 4, 0, 3, -118, 17, -118, 26, 0);
+          box(g, -22, -126, 44, 9, 4, "#26449c");
+          box(g, -13, -150, 26, 26, 5, "#ffe45c");
+          poly(g, "#ff3d5e", -20, -148, 0, -172, 20, -148);
+          box(g, -8, -24, 16, 25, 8, "#7a3a12");
+        });
+      },
+    },
+  ],
+  // Aurora Sarayı
+  [
+    {
+      z: 1, grows: false, at: [0, 0],
+      draw: (g) => {
+        rock(g, "#4be8b4", "#109a90");
+        [-165, -95, 60, 110, 170].forEach((x, i) => flower(g, x, 13 + (i % 2) * 9, i % 2 ? "#fff" : "#c5a8ff"));
+      },
+    },
+    {
+      z: 3, grows: true, at: [0, -50],
+      draw: (g) => {
+        crystal(g, -128, 28, 95, "#9bf6ff", "#3aa8ff");
+        crystal(g, 132, 30, 110, "#ffc1f4", "#e04fd0");
+        crystal(g, -168, 15, 48, "#ffc1f4", "#e04fd0");
+        crystal(g, 172, 15, 52, "#9bf6ff", "#3aa8ff");
+      },
+    },
+    {
+      z: 2, grows: true, at: [0, -100],
+      draw: (g) => {
+        crystal(g, -62, 34, 150, "#c5a8ff", "#7a4bff");
+        crystal(g, 66, 34, 160, "#8dffd9", "#17bfa5");
+      },
+    },
+    {
+      z: 0, grows: false, at: [0, -160],
+      draw: (g, t) => {
+        g.lineCap = "butt";
+        g.lineWidth = 8;
+        for (let i = 0; i < 6; i++) {
+          g.strokeStyle = rainbow(i);
+          g.globalAlpha *= 0.985 + Math.sin(t * 2 + i) * 0.015;
+          g.beginPath();
+          g.arc(0, 0, 182 - i * 8, Math.PI, TAU);
+          g.stroke();
+        }
+      },
+    },
+    {
+      z: 4, grows: true, at: [0, -130],
+      draw: (g, t) => {
+        crystal(g, 0, 46, 212, "#fff0a8", "#ff9fd6");
+        star(g, 0, -216, 15 + Math.sin(t * 2.6) * 1.5);
+        box(g, -15, -46, 30, 50, 15, "#5a1c8c");
+        for (const [x, y] of [[-14, -92], [14, -92], [0, -130]] as const) oval(g, x, y, 6, 9, "#fffbd6");
+      },
+    },
+  ],
 ];
 
 const zOrder = (parts: readonly IslePart[]): IslePart[] => [...parts].sort((a, b) => a.z - b.z);
@@ -789,55 +943,37 @@ export function drawIsle(
 }
 
 /** Bant başına bir ada. Sıra BANDS ile aynıdır. Merkez (0,0), kutu ±230 × -250..245. */
-export const ISLANDS: ReadonlyArray<(g: G) => void> = [
-  // Sabah Bahçesi
-  (g) => {
-    for (const p of zOrder(ISLE_PARTS[0]!)) p.draw(g, 0);
-  },
-  // Altın Çarşı
-  (g) => {
-    for (const p of zOrder(ISLE_PARTS[1]!)) p.draw(g, 0);
-  },
-  // Fener Vadisi
-  (g) => {
-    for (const p of zOrder(ISLE_PARTS[2]!)) p.draw(g, 0);
-  },
-  // Yıldız Limanı
-  (g) => {
-    rock(g, "#38c6d9", "#0d7fae");
-    at(g, 20, 2, 1.25, () => {
-      poly(g, "#fff", -26, 0, -17, -118, 17, -118, 26, 0);
-      poly(g, "#ff3d5e", -23, -36, -20, -70, 20, -70, 23, -36);
-      poly(g, "#0b2a7a33", 4, 0, 3, -118, 17, -118, 26, 0);
-      box(g, -22, -126, 44, 9, 4, "#26449c");
-      box(g, -13, -150, 26, 26, 5, "#ffe45c");
-      poly(g, "#ff3d5e", -20, -148, 0, -172, 20, -148);
-      poly(g, "#fff3a055", 12, -144, 150, -190, 150, -100, 12, -130);
+export const ISLANDS: ReadonlyArray<(g: G) => void> = ISLE_PARTS.map((parts) => (g) => {
+  for (const p of zOrder(parts)) p.draw(g, 0);
+});
+
+/** Günlük sandık. open: 0 kapalı – 1 açık. Merkez gövdenin ortası, ±80. */
+export function chest(g: G, x: number, y: number, s: number, open: number): void {
+  at(g, x, y, s, () => {
+    if (open > 0) {
+      g.globalAlpha = open;
+      poly(g, lin(g, 0, -20, 0, -150, "#fff3a0e0", "#fff3a000"), -60, -20, -110, -150, 110, -150, 60, -20);
+      g.globalAlpha = 1;
+    }
+    at(g, 0, -18, 1, () => {
+      g.translate(0, -open * 26);
+      g.scale(1, 1 - open * 0.45);
+      box(g, -74, -46, 148, 52, 24, "#7a3a12");
+      box(g, -68, -41, 136, 46, 20, "#ff5b9a");
+      box(g, -52, -44, 16, 50, 3, "#ffd02e");
+      box(g, 36, -44, 16, 50, 3, "#ffd02e");
     });
-    house(g, -105, 2, 1, "#d8f3ff", "#ff7a2b");
-    at(g, -165, 22, 0.8, () => {
-      poly(g, "#8a4a1c", -40, -10, 40, -10, 26, 14, -28, 14);
-      poly(g, "#fff", -2, -14, -2, -74, 34, -18);
-      poly(g, "#ffd02e", -6, -14, -6, -60, -30, -18);
-    });
-  },
-  // Aurora Sarayı
-  (g) => {
-    rock(g, "#4be8b4", "#109a90");
-    const crystal = (x: number, w: number, h: number, a: string, b: string): void => {
-      poly(g, a, x - w, 0, x - w * 0.8, -h * 0.7, x, -h, x, 4);
-      poly(g, b, x, 4, x, -h, x + w * 0.8, -h * 0.7, x + w, 0);
-      poly(g, "#fff9", x - w * 0.35, -8, x - w * 0.3, -h * 0.62, x - w * 0.05, -h * 0.8, x - w * 0.05, -8);
-    };
-    crystal(-120, 28, 95, "#9bf6ff", "#3aa8ff");
-    crystal(125, 30, 110, "#ffc1f4", "#e04fd0");
-    crystal(-58, 34, 150, "#c5a8ff", "#7a4bff");
-    crystal(62, 34, 160, "#8dffd9", "#17bfa5");
-    crystal(0, 46, 215, "#fff0a8", "#ff9fd6");
-    star(g, 0, -220, 17);
-    box(g, -15, -46, 30, 50, 15, "#5a1c8c");
-  },
-];
+    if (open > 0) box(g, -68, -24, 136, 14, 3, "#5a1c3c");
+    box(g, -74, -16, 148, 76, 12, "#7a3a12");
+    box(g, -68, -11, 136, 65, 9, "#f0246c");
+    box(g, -52, -14, 16, 71, 3, "#ffd02e");
+    box(g, 36, -14, 16, 71, 3, "#ffd02e");
+    box(g, -17, -22, 34, 38, 8, "#e08a00");
+    box(g, -14, -19, 28, 32, 6, "#ffd92e");
+    oval(g, 0, -6, 4.5, 5, "#7a3a12");
+    box(g, -2, -5, 4, 11, 1, "#7a3a12");
+  });
+}
 
 // ------------------------------------------------------------------- sprite'lar
 

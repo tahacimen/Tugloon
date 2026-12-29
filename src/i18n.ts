@@ -21,13 +21,26 @@ const BADGE_IDS = [
 ] as const;
 type BadgeId = (typeof BADGE_IDS)[number];
 
-const SKIN_IDS = ["mercan", "deniz", "lavanta", "altin", "aurora", "cilek", "karpuz", "fener"] as const;
+const SKIN_IDS = ["mercan", "deniz", "lavanta", "altin", "aurora", "cilek", "karpuz", "fener", "kaptan", "kral", "ari", "panda", "gokkusagi"] as const;
 type SkinId = (typeof SKIN_IDS)[number];
 
 type PowerId = "shield" | "magnet" | "slow" | "rocket" | "giant" | "lantern";
 
 interface Strings {
   // hikaye
+  boltHint: string;
+  birdHint: string;
+  mixHint: (names: string[]) => string;
+  dangerName: Record<"wind" | "dark" | "bolts" | "birds", string>;
+  chest: string;
+  chestTitle: string;
+  chestReady: string;
+  chestLocked: string;
+  chestTomorrow: string;
+  chestAll: string;
+  chestOpen: string;
+  chestPieces: (name: string, have: number, need: number) => string;
+  needChests: (n: number) => string;
   repairIsle: string;
   seeIsle: string;
   repairHint: string;
@@ -54,7 +67,6 @@ interface Strings {
   heartsHint: string;
   windHint: string;
   nightHint: string;
-  stormHint: string;
   levelWon: string;
   levelLost: string;
   almost: (done: number, count: number) => string;
@@ -147,6 +159,19 @@ interface Strings {
 }
 
 const TR: Strings = {
+  boltHint: "Şimşekli bölüm: parlayan sütundan hemen kaç.",
+  birdHint: "Kuşlu bölüm: kuşlar yandan süzülür, onlara çarpma.",
+  mixHint: (names) => `Dikkat, bir arada: ${names.join(", ")}.`,
+  dangerName: { wind: "rüzgâr", dark: "karanlık", bolts: "şimşek", birds: "kuşlar" },
+  chest: "Sandık",
+  chestTitle: "Günlük sandık",
+  chestReady: "Bugünkü sandığın hazır!",
+  chestLocked: "Bugün bir oyun bitir, sandığın açılsın.",
+  chestTomorrow: "Yarın yeni bir sandık gelecek.",
+  chestAll: "Bütün sandık kostümlerini topladın!",
+  chestOpen: "Sandığı aç",
+  chestPieces: (name, have, need) => `${name} kostümü: ${have}/${need} parça`,
+  needChests: (n) => `${n} SANDIK`,
   repairIsle: "Adayı onar",
   seeIsle: "Adaya git",
   repairHint: "Bir parça seç, yıldızla onar.",
@@ -157,6 +182,8 @@ const TR: Strings = {
   partName: { garden: "Bahçe", trees: "Ağaçlar", houses: "Ev", falls: "Şelale", mill: "Değirmen",
     square: "Meydan", stalls: "Tezgâhlar", fountain: "Çeşme", towers: "Kuleler", dome: "Kubbe",
     meadow: "Çayır", pond: "Gölet", lamps: "Fenerler", manor: "Konak",
+    beach: "Sahil", boats: "Tekneler", pier: "İskele", beacon: "Fener",
+    crystals: "Kristaller", rainbow: "Gökkuşağı", palace: "Saray",
   },
   needIsland: (name) => `${name} onarılınca`,
   newCostume: (name) => `Yeni kostüm: ${name}`,
@@ -180,7 +207,6 @@ const TR: Strings = {
     smashes: (n) => `Dev Tugi ile ${n} kapı kır`,
   },
   nightHint: "Karanlık bölüm: her fener yolunu biraz aydınlatır.",
-  stormHint: "Karanlık ve rüzgârlı: fenerleri topla, ipi Gümbür'e doğru çek.",
   windHint: "Rüzgârlı bölüm: Gümbür üfleyince ipi ona doğru çek.",
   heartsHint: "Kalan her can bir yıldız.",
   levelWon: "Bölüm tamam!",
@@ -272,6 +298,52 @@ const TR: Strings = {
       "Konağın ışıkları yandı! Vadi yine sıcacık!",
       "Bana kâğıttan bir fener kostümü yaptılar! Parlıyor muyum?",
       "...Oradan bakınca güzel görünüyor. Artık o kadar karanlık değil.",
+    ],
+    harborStart: [
+      "Yıldız Limanı! Deniz feneri bile sönmüş.",
+      "Yaklaşmayın! Şimşeklerim var, nereye düşeceğini ben de bilmiyorum!",
+      "Düşmeden önce orası parlıyor Mina. Parlayan yerden hemen kaçarız!",
+    ],
+    harborTaunt: [
+      "Şimşekleri bilerek atmıyorum ki... Üzülünce kendiliğinden çıkıyor.",
+      "O zaman seni hiç üzmeyelim!",
+      "...Bunu bana daha önce kimse söylememişti.",
+    ],
+    harborEnd: [
+      "Deniz feneri yandı! Liman kurtuldu!",
+      "Bana kızgın değil misiniz? Bütün renkleri ben aldım...",
+      "Kızgın değiliz. Renkleri geri ver, bayramı birlikte yapalım!",
+      "İsterim ama hepsi Aurora Sarayı'nda kilitli kaldı. Yardım eder misiniz?",
+    ],
+    harborFixed: [
+      "Gemiler yine yolunu buluyor! Liman cıvıl cıvıl!",
+      "Denizciler beni kaptan yaptı! Bütün yelkenler açılsın!",
+      "Kaptan mı? ...Peki ben de tayfa olabilir miyim?",
+    ],
+    palaceStart: [
+      "İşte Aurora Sarayı! Kalan renkler bu kapıların ardında.",
+      "Renk kuşları onları koruyor. Beni bile dinlemiyorlar!",
+      "Aralarından süzülürüz. Kuşlara çarpmak yok!",
+    ],
+    palaceFriends: [
+      "Size yardım etmek istiyorum ama heyecanlanınca üflüyorum...",
+      "Olsun Gümbür. Dostlar birbirinin huyuna alışır.",
+    ],
+    palaceLast: [
+      "Son bölüm! Rüzgâr, şimşek, karanlık... Heyecandan hepsi birden çıkacak!",
+      "Yanımızda olduğunu biliyorum ya, korkmuyorum!",
+      "Hazır mısın Tugi? Son kez, hep birlikte!",
+    ],
+    finale: [
+      "Renkler geri döndü! İçim hafifledi, bembeyaz oldum!",
+      "Gümbür, bayrama davetlisin. Bu yıl da, her yıl da!",
+      "Yağmurunu da getir! Yağmur olmadan gökkuşağı olmaz ki!",
+      "Ağlamıyorum... Sadece sevinçten birazcık yağıyorum.",
+    ],
+    palaceFixed: [
+      "Saray ışıl ışıl! Bayram burada yapılacak!",
+      "Bana taç taktılar! Bugün herkese benden şeker!",
+      "Bana da yer ayırmışlar. Hem de en önde!",
     ],
   },
 
@@ -395,6 +467,11 @@ const TR: Strings = {
     cilek: "Çilek",
     karpuz: "Karpuz",
     fener: "Fener",
+    kaptan: "Kaptan",
+    kral: "Kral",
+    ari: "Arı",
+    panda: "Panda",
+    gokkusagi: "Gökkuşağı",
   },
   months: [
     "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
@@ -405,6 +482,19 @@ const TR: Strings = {
 };
 
 const EN: Strings = {
+  boltHint: "Lightning level: get out of the glowing column fast.",
+  birdHint: "Bird level: birds glide in from the side. Don't bump them.",
+  mixHint: (names) => `Watch out for: ${names.join(", ")}.`,
+  dangerName: { wind: "wind", dark: "darkness", bolts: "lightning", birds: "birds" },
+  chest: "Chest",
+  chestTitle: "Daily chest",
+  chestReady: "Today's chest is ready!",
+  chestLocked: "Finish one game today to unlock your chest.",
+  chestTomorrow: "A new chest arrives tomorrow.",
+  chestAll: "You have collected every chest costume!",
+  chestOpen: "Open the chest",
+  chestPieces: (name, have, need) => `${name} costume: ${have} of ${need} pieces`,
+  needChests: (n) => `${n} CHESTS`,
   repairIsle: "Fix the island",
   seeIsle: "Visit the island",
   repairHint: "Pick a part and fix it with stars.",
@@ -415,6 +505,8 @@ const EN: Strings = {
   partName: { garden: "Garden", trees: "Trees", houses: "House", falls: "Waterfall", mill: "Windmill",
     square: "Square", stalls: "Stalls", fountain: "Fountain", towers: "Towers", dome: "Dome",
     meadow: "Meadow", pond: "Pond", lamps: "Lanterns", manor: "Manor",
+    beach: "Beach", boats: "Boats", pier: "Pier", beacon: "Lighthouse",
+    crystals: "Crystals", rainbow: "Rainbow", palace: "Palace",
   },
   needIsland: (name) => `Restore ${name}`,
   newCostume: (name) => `New costume: ${name}`,
@@ -438,7 +530,6 @@ const EN: Strings = {
     smashes: (n) => `Smash ${n} gates as Giant Tugi`,
   },
   nightHint: "Dark level: each lantern lights your way for a while.",
-  stormHint: "Dark and windy: grab lanterns and pull the string toward Rumble.",
   windHint: "Windy level: when Rumble blows, pull the string toward him.",
   heartsHint: "Every heart you keep is a star.",
   levelWon: "Level complete!",
@@ -530,6 +621,52 @@ const EN: Strings = {
       "The manor lights are on! The valley feels warm again!",
       "They made me a paper lantern costume! Am I glowing?",
       "...It looks nice from here. Not so dark anymore.",
+    ],
+    harborStart: [
+      "Star Harbor! Even the lighthouse has gone out.",
+      "Stay back! I have lightning, and even I don't know where it lands!",
+      "The spot glows before it strikes, Mina. We'll dodge the glow!",
+    ],
+    harborTaunt: [
+      "I don't throw lightning on purpose... It just comes out when I'm sad.",
+      "Then let's never make you sad!",
+      "...Nobody has ever said that to me before.",
+    ],
+    harborEnd: [
+      "The lighthouse is lit! The harbor is saved!",
+      "Aren't you angry with me? I took all the colors...",
+      "We're not angry. Give them back and join our festival!",
+      "I want to, but they're locked in the Aurora Palace. Will you help me?",
+    ],
+    harborFixed: [
+      "Ships can find their way again! The harbor is so lively!",
+      "The sailors made me captain! Hoist all the sails!",
+      "Captain? ...Could I be part of the crew?",
+    ],
+    palaceStart: [
+      "The Aurora Palace! The last colors are behind these gates.",
+      "The color birds guard them. They won't even listen to me!",
+      "We'll glide between them. No bumping into birds!",
+    ],
+    palaceFriends: [
+      "I want to help, but when I get excited I start blowing...",
+      "That's all right, Rumble. Friends get used to each other.",
+    ],
+    palaceLast: [
+      "The last level! Wind, lightning, darkness... I'm so excited it's all coming out!",
+      "I know you're on our side, so I'm not scared!",
+      "Ready, Tugi? One last time, all together!",
+    ],
+    finale: [
+      "The colors are back! I feel so light, I turned white!",
+      "Rumble, you're invited to the festival. This year and every year!",
+      "Bring your rain too! There's no rainbow without rain!",
+      "I'm not crying... I'm just raining a little, from joy.",
+    ],
+    palaceFixed: [
+      "The palace is sparkling! The festival will be right here!",
+      "They gave me a crown! Candy for everyone today!",
+      "They saved a seat for me too. In the front row!",
     ],
   },
 
@@ -653,6 +790,11 @@ const EN: Strings = {
     cilek: "Strawberry",
     karpuz: "Watermelon",
     fener: "Lantern",
+    kaptan: "Captain",
+    kral: "King",
+    ari: "Bee",
+    panda: "Panda",
+    gokkusagi: "Rainbow",
   },
   months: [
     "January", "February", "March", "April", "May", "June",

@@ -9,7 +9,9 @@ import { LEVELS, type StoryProgress, starsOf } from "./levels";
  */
 export type PartId = "garden" | "trees" | "houses" | "falls" | "mill"
   | "square" | "stalls" | "fountain" | "towers" | "dome"
-  | "meadow" | "pond" | "lamps" | "manor";
+  | "meadow" | "pond" | "lamps" | "manor"
+  | "beach" | "boats" | "pier" | "beacon"
+  | "crystals" | "rainbow" | "palace";
 
 export interface Repair {
   id: PartId;
@@ -41,6 +43,20 @@ export const REPAIRS: ReadonlyArray<readonly Repair[]> = [
     { id: "pond", cost: 6 },
     { id: "lamps", cost: 8 },
     { id: "manor", cost: 10 },
+  ],
+  [
+    { id: "beach", cost: 3 },
+    { id: "boats", cost: 5 },
+    { id: "houses", cost: 6 },
+    { id: "pier", cost: 8 },
+    { id: "beacon", cost: 10 },
+  ],
+  [
+    { id: "garden", cost: 3 },
+    { id: "crystals", cost: 5 },
+    { id: "towers", cost: 6 },
+    { id: "rainbow", cost: 8 },
+    { id: "palace", cost: 10 },
   ],
 ];
 

@@ -1129,3 +1129,43 @@ body {
   outline: 4px solid var(--gold);
   outline-offset: 2px;
 }
+
+/* ------------------------------------------------------------------ sandık */
+
+.toggle--chest[hidden] {
+  display: none;
+}
+
+/* Aç/kapa düğmesi değil: kapalıymış gibi üstü çizilmesin. */
+.toggle.toggle--chest {
+  opacity: 1;
+  text-decoration: none;
+  background: #fff;
+  color: var(--ink);
+}
+
+.toggle.toggle--chest.is-ready {
+  background: linear-gradient(#ffe676, #ffbe0b);
+  color: var(--ink);
+  animation: node-pulse 0.9s ease-in-out infinite alternate;
+}
+
+.chest-art {
+  width: 260px;
+  height: 220px;
+}
+
+.chest-art.is-open {
+  animation: chest-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.panel .chest-pieces {
+  font-weight: 800;
+  color: var(--gold);
+}
+
+@keyframes chest-pop {
+  from {
+    transform: scale(0.75) rotate(-5deg);
+  }
+}

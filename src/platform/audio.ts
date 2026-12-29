@@ -124,6 +124,12 @@ export class Audio {
     this.tone(196, 0.25, "triangle", 0.14);
   }
 
+  /** Şimşek düştü. */
+  thunder(): void {
+    this.noise(0.12, 5200, 1800, 0.16);
+    this.noise(0.7, 420, 60, 0.3);
+  }
+
   /** Gümbür üfledi. */
   gust(): void {
     this.noise(1.8, 260, 820, 0.2);
