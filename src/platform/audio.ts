@@ -124,6 +124,11 @@ export class Audio {
     this.tone(196, 0.25, "triangle", 0.14);
   }
 
+  /** Gümbür üfledi. */
+  gust(): void {
+    this.noise(1.8, 260, 820, 0.2);
+  }
+
   /** Bölüm kazanıldı: yükselen akor. */
   win(): void {
     [0, 2, 4, 5, 7].forEach((i, n) => {

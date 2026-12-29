@@ -41,16 +41,17 @@ export class Parallax {
   private rng = createRng();
   private sprites: Sprites | null = null;
 
-  reset(worldH: number): void {
+  /** @param band Bulunulan dünya: yakın adalar oradan seçilir. */
+  reset(worldH: number, band = 0): void {
     const r = this.rng;
     const span = worldH + 700;
     this.floaters.length = 0;
     // Uzaktan yakına sıralı; çizim sırası budur.
     for (let i = 0; i < 3; i++) this.add(-1, r.range(-100, WORLD_W - 200), (i / 3) * span, r.range(200, 300), 0.1);
-    this.add(1, 700, span * 0.12, 300, 0.12);
-    this.add(2, 30, span * 0.55, 280, 0.12);
-    this.add(0, -80, span * 0.34, 500, 0.2);
-    this.add(0, 660, span * 0.78, 440, 0.2);
+    this.add(band === 1 ? 0 : 1, 700, span * 0.12, 300, 0.12);
+    this.add(band === 2 ? 0 : 2, 30, span * 0.55, 280, 0.12);
+    this.add(band, -80, span * 0.34, 500, 0.2);
+    this.add(band, 660, span * 0.78, 440, 0.2);
     for (let i = 0; i < 4; i++) this.add(-1, r.range(-150, WORLD_W - 150), ((i + 0.5) / 4) * span, r.range(300, 440), 0.35);
 
     this.stars.length = 0;

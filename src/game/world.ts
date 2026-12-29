@@ -10,6 +10,7 @@ import { Particles } from "../render/particles";
 import {
   type IsleView, type MapView, type TalkView, drawIsleScene, drawMap, drawMenuStage, drawTalk, islePlace,
 } from "../render/stage";
+import { drawWind, drawWindArrows } from "../render/wind";
 import type { Audio } from "../platform/audio";
 import type { Haptics } from "../platform/haptics";
 import {
@@ -38,6 +39,7 @@ import { HEARTS, type Level } from "./levels";
 import { balloonHitsBarrier } from "./collision";
 import { type Score, createScore, registerPass, registerSmash, resetScore } from "./scoring";
 import { DEFAULT_SKIN, type Skin } from "./skins";
+import { Wind } from "./wind";
 import { ENDLESS, T, WORLD_W, comboMultiplier } from "./tuning";
 
 export type Phase = "menu" | "map" | "talk" | "isle" | "play" | "paused" | "dead" | "won";
@@ -84,9 +86,9 @@ export class World {
   /** Güçle kırılan kapı sayısı. */
   smashes = 0;
   /** Harita ve konuşma sahnelerinin çizim bilgisi — arayüz doldurur. */
-  mapView: MapView = { world: 0, here: null, vivid: 1, fixed: 0 };
+  mapView: MapView = { world: 0, open: true, here: null, vivid: 1, fixed: 0 };
   isleView: IsleView = { world: 0, fixed: 0, fresh: null, done: false, top: 300, bottom: 1100 };
-  talkView: TalkView = { speaker: "mina", happy: false, bottom: 1400 };
+  talkView: TalkView = { world: 0, speaker: "mina", happy: false, bottom: 1400 };
 
   private balloon: Balloon = createBalloon();
   private rng = createRng();
@@ -94,6 +96,7 @@ export class World {
   private items = new ItemField();
   private parallax = new Parallax();
   private particles = new Particles();
+  private wind = new Wind();
 
   private worldH = 1920;
   private balloonY = 1267;
@@ -174,6 +177,11 @@ export class World {
     return null;
   }
 
+  /** Rüzgârın o anki kaydırması (DB) — test botları için. */
+  get windPush(): number {
+    return this.smashing ? 0 : this.wind.push;
+  }
+
   /** Menü sahnesi: bariyersiz, ölümsüz, sadece süzülen balon. */
   enterMenu(): void {
     this.resetRun();
@@ -186,6 +194,7 @@ export class World {
   /** Oynanmayan sahneler: harita, konuşma, ada. */
   enterScene(phase: "map" | "talk" | "isle"): void {
     if (this.phase !== "map" && this.phase !== "talk" && this.phase !== "isle") this.enterMenu();
+    if (phase === "talk") this.parallax.reset(this.worldH, this.talkView.world);
     this.phase = phase;
   }
 
@@ -212,6 +221,8 @@ export class World {
     if (this.level) {
       this.items.reset(opts.seed, this.level.powers);
       this.bandMix = this.bandTarget = this.level.world;
+      this.parallax.reset(this.worldH, this.level.world);
+      this.wind.reset(opts.seed, this.level.wind);
     } else {
       this.items.reset(opts.seed);
     }
@@ -226,6 +237,7 @@ export class World {
     this.field.reset(this.worldH);
     this.parallax.reset(this.worldH);
     this.particles.clear();
+    this.wind.reset(0, 0);
     this.clearPowers();
     this.shouts.length = 0;
     this.drops = 0;
@@ -341,7 +353,9 @@ export class World {
     if (this.phase !== "play") {
       // menü, harita, konuşma
       confine(this.balloon);
-      this.parallax.step(dt, T.SPEED_START * 0.35, this.worldH, 0);
+      this.parallax.step(
+        dt, T.SPEED_START * 0.35, this.worldH, this.phase === "talk" ? this.talkView.world : 0,
+      );
       if (this.phase === "isle") {
         if (this.isleView.fresh) this.isleView.fresh.age += dt;
       } else {
@@ -357,8 +371,11 @@ export class World {
       this.rocketGates > 0 ? T.ROCKET_FACTOR : this.slowLeft > 0 ? T.SLOW_FACTOR : 1;
     const worldDt = dt * factor;
     const speed = this.field.pace.speed(this.score.passed);
+    if (this.wind.step(dt)) this.audio.gust();
+    // Dev Tugi ve roket ağırdır; rüzgâr itemez (windPush 0 döner).
+    this.balloon.vx += this.windPush * T.K_TAUT * (this.input.held ? 1 : T.WIND_FREE) * dt;
     this.audio.setWind(
-      (speed - T.SPEED_START) / (T.SPEED_MAX - T.SPEED_START),
+      Math.min(1, (speed - T.SPEED_START) / (T.SPEED_MAX - T.SPEED_START) + this.wind.blow * 0.7),
     );
 
     // Devam ettikten sonraki kısa dokunulmazlık.
@@ -688,7 +705,9 @@ export class World {
    */
   render(g: CanvasRenderingContext2D, alpha: number, nowMs: number, scale: number): void {
     const onMap = this.phase === "map" || this.phase === "isle";
-    const band = mixBands(onMap ? this.mapView.world : this.bandMix);
+    const band = mixBands(
+      onMap ? this.mapView.world : this.phase === "talk" ? this.talkView.world : this.bandMix,
+    );
     const h = this.worldH;
 
     // Sarsıntı: düzgün salınım + hafif dönme. Kare hızından bağımsız olsun diye
@@ -727,6 +746,7 @@ export class World {
       return;
     }
 
+    if (this.phase === "play" || this.phase === "paused") drawWind(g, this.wind, h, nowMs);
     for (const b of this.field.list) {
       if (this.phase !== "won" && !b.broken) drawBarrier(g, b, this.gateColor(b.serial), rainbow(b.serial * 2 + 4));
     }
@@ -742,6 +762,7 @@ export class World {
       const mood =
         this.phase === "won" || this.smashing ? "happy"
         : this.level && this.invuln > T.HURT_INVULN - 0.8 ? "ouch" : "smile";
+      if (this.phase !== "won") drawWindArrows(g, this.wind, bx, by, r, nowMs);
       drawRope(g, bx, by, r, handle, this.balloon.vx, this.input.held, this.vivid);
       drawPowerAura(g, bx, by, r, nowMs, {
         combo: this.score.combo >= 3,

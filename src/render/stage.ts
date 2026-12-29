@@ -56,7 +56,9 @@ export const MAP_POINTS: ReadonlyArray<readonly [number, number]> = [
 
 export interface MapView {
   world: number;
-  /** Tugi'nin beklediği bölüm (dünya içi sıra) ya da null. */
+  /** Oynanabilir mi? Değilse yalnızca büyük ada çizilir. */
+  open: boolean;
+  /** Tugi'nin beklediği bölüm (dünya içi sıra); bu dünyada değilse null. */
   here: number | null;
   /** Gökyüzünün renk seviyesi. */
   vivid: number;
@@ -81,7 +83,7 @@ function lockedIsle(world: number): Sprite {
 }
 
 export function drawMap(g: G, h: number, v: MapView, skin: Skin, nowMs: number): void {
-  const open = v.here !== null;
+  const open = v.open;
   const w = open ? Math.min(560, h * 0.27) : 880;
   const iy = (open ? 0.3 : 0.5) * h + Math.sin(nowMs / 1300) * 8;
   if (!open) {
@@ -113,13 +115,16 @@ export function drawMap(g: G, h: number, v: MapView, skin: Skin, nowMs: number):
   g.stroke();
   g.setLineDash([]);
 
-  const [tx, ty] = MAP_POINTS[v.here!]!;
+  if (v.here === null) return;
+  const [tx, ty] = MAP_POINTS[v.here]!;
   tugi(g, tx * WORLD_W, ty * h - 142 + Math.sin(nowMs / 260) * 9, 44, skin, { look: Math.sin(nowMs / 900) });
 }
 
 // ------------------------------------------------------------------- konuşma
 
 export interface TalkView {
+  /** Arka plandaki dünya. */
+  world: number;
   speaker: Speaker;
   happy: boolean;
   /** Konuşma balonunun üst kenarı (DB) — karakterler üstünde durur. */
@@ -170,6 +175,9 @@ export interface IsleView {
   bottom: number;
 }
 
+/** Ada bitince Mina'nın durduğu yer (dünya başına), onarılanları örtmesin. */
+const MINA_X = [-5, -100];
+
 /** Adanın ekrandaki yeri; kıvılcımlar da aynı dönüşümü kullanır. */
 export function islePlace(v: IsleView): { x: number; y: number; s: number } {
   const room = v.bottom - v.top;
@@ -183,17 +191,18 @@ export function drawIsleScene(g: G, v: IsleView, skin: Skin, nowMs: number): voi
   at(g, x, y + Math.sin(t * 0.8) * 7, s, () => {
     drawIsle(g, v.world, v.fixed, t, v.fresh);
     if (!v.done) return;
-    const bx = -88 + Math.sin(t * 1.2) * 6;
+    const mx = MINA_X[v.world] ?? 0;
+    const bx = mx - 83 + Math.sin(t * 1.2) * 6;
     const by = -168 + Math.sin(t * 1.8) * 5;
     g.lineWidth = 1.5;
     for (let i = 0; i < 6; i++) {
       g.strokeStyle = rainbow(i);
       g.beginPath();
       g.moveTo(bx, by + 40);
-      g.quadraticCurveTo(bx + 60 + i, by + 90, -5 + 54 * 0.62 + i * 0.6 - 2, -72 - 8 * 0.62);
+      g.quadraticCurveTo(bx + 60 + i, by + 90, mx + 54 * 0.62 + i * 0.6 - 2, -72 - 8 * 0.62);
       g.stroke();
     }
-    mina(g, -5, -72, 0.62);
+    mina(g, mx, -72, 0.62);
     tugi(g, bx, by, 33, skin, { mood: "happy", tilt: Math.sin(t * 1.2) * 0.1 });
   });
 }

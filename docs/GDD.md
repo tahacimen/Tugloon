@@ -547,11 +547,17 @@ Sarsıntı Ayarlar'dan kapatılır; cihazda "hareketi azalt" açıksa kapalı ba
 yıldız. Reklamla devam ve koşu rozetleri hikayede yoktur; rekorlar etkilenmez.
 Bölümler `levels.ts` içindedir. Test: her bölüm üç ip uzunluğunda üç yıldızla
 bitirilebilir, dikkatsiz oyuncu (±150 DB şaşan) 8 denemede en az 2 kez geçer.
-Şu an 1. dünya (12 bölüm) açık, diğer dördü haritada "yakında".
+Şu an ilk iki dünya (24 bölüm) açık, diğer üçü haritada "yakında".
+
+**Rüzgâr (2. dünya, Altın Çarşı).** Gümbür kenardan belirir, 1 s uyarır, 2,6 s üfler.
+Şiddet ivme değil kayma olarak verilir (95–170 DB), bu yüzden her ip uzunluğunda aynı
+kadar iter. Oyuncu ipi Gümbür'e doğru çekerek dengeler; Dev Tugi ve roket etkilenmez.
+Test: dengeleyen, umursamayandan belirgin fazla yıldız alır. Sonsuz modda rüzgâr yoktur.
 
 **Ada onarımı.** Haritadaki ada gri başlar; yıldızlar beş parçaya harcanır (bahçe 3,
 ağaçlar 4, ev 6, şelale 8, değirmen 9 = 30 yıldız; dünyada 36 var). Sıra serbesttir.
 Bakiye saklanmaz, "kazanılan − harcanan" diye hesaplanır. Ada bitince kısa bir sahne
-oynar ve Çilek kostümü açılır; bu kostüm rozetle açılmaz.
+oynar ve o adanın kostümü açılır (Çilek, Karpuz); bunlar rozetle açılmaz. Altın
+Çarşı'nın parçaları: meydan 3, tezgâhlar 5, çeşme 6, kuleler 8, kubbe 10 = 32.
 
-**Sırada:** dünya 2–5, başka kostümler, günlük sandık. Sayısal ayarların hepsi `tuning.ts` içindedir.
+**Sırada:** dünya 3–5, başka kostümler, günlük sandık. Sayısal ayarların hepsi `tuning.ts` içindedir.

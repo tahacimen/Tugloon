@@ -113,6 +113,16 @@ export const T = {
   /** Bölüm kazanılınca Tugi'nin yükselişi (s) — sonuç kartı bundan sonra gelir. */
   WIN_TIME: 1.5,
 
+  // ----------------------------------------------------------- rüzgâr (hikaye)
+  /** İlk uyarıya kadar, uyarı, esinti ve iki esinti arası süreler (s). */
+  WIND_FIRST: 2.5,
+  WIND_WARN: 1,
+  WIND_BLOW: 2.6,
+  WIND_CALM_MIN: 1.8,
+  WIND_CALM_MAX: 3,
+  /** İp bırakılmışken rüzgârın etkisi (tutarkene oranı). */
+  WIND_FREE: 0.3,
+
   // -------------------------------------------------------- damlalar ve güçler
   /** Balonun ÇİZİLEN yarıçapı (DB). Çarpışma HIT_R'dir; fark affedicilik payıdır. */
   VISUAL_R: 58,

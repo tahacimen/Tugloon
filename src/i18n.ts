@@ -21,7 +21,7 @@ const BADGE_IDS = [
 ] as const;
 type BadgeId = (typeof BADGE_IDS)[number];
 
-const SKIN_IDS = ["mercan", "deniz", "lavanta", "altin", "aurora", "cilek"] as const;
+const SKIN_IDS = ["mercan", "deniz", "lavanta", "altin", "aurora", "cilek", "karpuz"] as const;
 type SkinId = (typeof SKIN_IDS)[number];
 
 type PowerId = "shield" | "magnet" | "slow" | "rocket" | "giant";
@@ -52,6 +52,7 @@ interface Strings {
   levelLocked: string;
   goalText: Record<GoalKind, (n: number) => string>;
   heartsHint: string;
+  windHint: string;
   levelWon: string;
   levelLost: string;
   almost: (done: number, count: number) => string;
@@ -151,7 +152,9 @@ const TR: Strings = {
   repairDone: "Ada tamamen onarıldı!",
   fixedLabel: "onarıldı",
   costLabel: (n) => `${n} yıldız`,
-  partName: { garden: "Bahçe", trees: "Ağaçlar", houses: "Ev", falls: "Şelale", mill: "Değirmen" },
+  partName: { garden: "Bahçe", trees: "Ağaçlar", houses: "Ev", falls: "Şelale", mill: "Değirmen",
+    square: "Meydan", stalls: "Tezgâhlar", fountain: "Çeşme", towers: "Kuleler", dome: "Kubbe",
+  },
   needIsland: (name) => `${name} onarılınca`,
   newCostume: (name) => `Yeni kostüm: ${name}`,
   story: "Hikaye",
@@ -172,6 +175,7 @@ const TR: Strings = {
     perfects: (n) => `${n} kez kapının tam ortasından geç`,
     smashes: (n) => `Dev Tugi ile ${n} kapı kır`,
   },
+  windHint: "Rüzgârlı bölüm: Gümbür üfleyince ipi ona doğru çek.",
   heartsHint: "Kalan her can bir yıldız.",
   levelWon: "Bölüm tamam!",
   levelLost: "Canların bitti",
@@ -210,6 +214,32 @@ const TR: Strings = {
       "Hıh! Altın Çarşı'nın renkleri hâlâ bende.",
       "Mina, sesi biraz üzgün geliyordu, duydun mu?",
       "Duydum. Peşinden gidelim, belki konuşur.",
+    ],
+    bazaarStart: [
+      "Altın Çarşı! Eskiden burada her tezgâh başka renkti.",
+      "Şimdi hepsi gri! Çok da güzel oldu!",
+      "Pek inanmış gibi söylemedi, değil mi Mina?",
+    ],
+    wind: [
+      "Hâlâ mı peşimdesiniz? Bir üflersem uçarsınız! Fuuuu!",
+      "Mina, beni yana itiyor!",
+      "İpi Gümbür'e doğru çekeceğim, öyle dengede kalırsın.",
+    ],
+    bazaarTaunt: [
+      "Neden geri dönmüyorsunuz? Kimse benim peşimden bu kadar gelmez!",
+      "Belki de seni merak ediyoruzdur.",
+      "...Üflüyorum işte! Gidin!",
+    ],
+    bazaarEnd: [
+      "Çarşı ışıl ışıl! Bütün renkler yerine döndü!",
+      "Her bayram burayı uzaktan izlerdim. Yağmur getirir diye kimse çağırmadı.",
+      "Demek bu yüzden küstün...",
+      "Küsmedim! Fener Vadisi'ne gidiyorum. Peşimden gelmeyin! ...Ya da gelin.",
+    ],
+    bazaarFixed: [
+      "Çeşme akıyor, tezgâhlar açıldı! Çarşı geri geldi!",
+      "Manav bana karpuz kostümü hediye etti! Nasıl olmuşum?",
+      "...Bana da bir dilim ayırmışlar mıdır acaba?",
     ],
   },
 
@@ -330,6 +360,7 @@ const TR: Strings = {
     altin: "Altın",
     aurora: "Aurora",
     cilek: "Çilek",
+    karpuz: "Karpuz",
   },
   months: [
     "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
@@ -347,7 +378,9 @@ const EN: Strings = {
   repairDone: "The island is fully restored!",
   fixedLabel: "fixed",
   costLabel: (n) => `${n} stars`,
-  partName: { garden: "Garden", trees: "Trees", houses: "House", falls: "Waterfall", mill: "Windmill" },
+  partName: { garden: "Garden", trees: "Trees", houses: "House", falls: "Waterfall", mill: "Windmill",
+    square: "Square", stalls: "Stalls", fountain: "Fountain", towers: "Towers", dome: "Dome",
+  },
   needIsland: (name) => `Restore ${name}`,
   newCostume: (name) => `New costume: ${name}`,
   story: "Story",
@@ -368,6 +401,7 @@ const EN: Strings = {
     perfects: (n) => `Pass through the exact center ${n} times`,
     smashes: (n) => `Smash ${n} gates as Giant Tugi`,
   },
+  windHint: "Windy level: when Rumble blows, pull the string toward him.",
   heartsHint: "Every heart you keep is a star.",
   levelWon: "Level complete!",
   levelLost: "Out of hearts",
@@ -406,6 +440,32 @@ const EN: Strings = {
       "Hmph! I still have the colors of the Golden Bazaar.",
       "Mina, he sounded a little sad. Did you hear it?",
       "I did. Let's follow him. Maybe he'll talk to us.",
+    ],
+    bazaarStart: [
+      "The Golden Bazaar! Every stall here used to be a different color.",
+      "Now they're all gray! Much nicer!",
+      "He didn't sound very sure, did he, Mina?",
+    ],
+    wind: [
+      "Still following me? One puff and you'll fly away! Whooosh!",
+      "Mina, he's pushing me sideways!",
+      "I'll pull the string toward Rumble. That will keep you steady.",
+    ],
+    bazaarTaunt: [
+      "Why won't you turn back? Nobody ever follows me this far!",
+      "Maybe we want to know how you are.",
+      "...I'm blowing, see? Go away!",
+    ],
+    bazaarEnd: [
+      "The bazaar is glowing! All the colors are back!",
+      "I watched every festival here from far away. Nobody invites a rain cloud.",
+      "So that's why you were upset...",
+      "I wasn't upset! I'm off to Lantern Valley. Don't follow me! ...Or do.",
+    ],
+    bazaarFixed: [
+      "The fountain is running and the stalls are open! The bazaar is back!",
+      "The fruit seller gave me a watermelon costume! How do I look?",
+      "...Do you think they saved a slice for me?",
     ],
   },
 
@@ -526,6 +586,7 @@ const EN: Strings = {
     altin: "Gold",
     aurora: "Aurora",
     cilek: "Strawberry",
+    karpuz: "Watermelon",
   },
   months: [
     "January", "February", "March", "April", "May", "June",

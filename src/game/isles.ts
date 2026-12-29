@@ -7,7 +7,8 @@ import { LEVELS, type StoryProgress, starsOf } from "./levels";
  * Böylece eski bölümde yıldız artırmak bakiyeyi kendiliğinden büyütür ve kayıt
  * tutarsız hale gelemez.
  */
-export type PartId = "garden" | "trees" | "houses" | "falls" | "mill";
+export type PartId = "garden" | "trees" | "houses" | "falls" | "mill"
+  | "square" | "stalls" | "fountain" | "towers" | "dome";
 
 export interface Repair {
   id: PartId;
@@ -16,7 +17,7 @@ export interface Repair {
 
 /**
  * Dünya başına onarımlar; sıra art.ts'teki ISLE_PARTS ile aynıdır.
- * Toplam 30: 36 yıldızın hepsi gerekmez, birkaç bölümde eksik kalan da bitirir.
+ * Toplam 30 ve 32: dünyadaki 36 yıldızın hepsi gerekmez, birkaç bölümde eksik kalan da bitirir.
  */
 export const REPAIRS: ReadonlyArray<readonly Repair[]> = [
   [
@@ -25,6 +26,13 @@ export const REPAIRS: ReadonlyArray<readonly Repair[]> = [
     { id: "houses", cost: 6 },
     { id: "falls", cost: 8 },
     { id: "mill", cost: 9 },
+  ],
+  [
+    { id: "square", cost: 3 },
+    { id: "stalls", cost: 5 },
+    { id: "fountain", cost: 6 },
+    { id: "towers", cost: 8 },
+    { id: "dome", cost: 10 },
   ],
 ];
 

@@ -29,13 +29,15 @@ export interface Level {
   seed: number;
   pace: Pace;
   powers: PowerPlan | null;
+  /** Yan rüzgârın kaydırması (DB); 0 = rüzgârsız. */
+  wind: number;
 }
 
 export const LEVELS_PER_WORLD = 12;
 export const HEARTS = 3;
 
-/** [hedef, sayı, hız, boşluk, en çok sapma, salınım, güçler] */
-type Row = readonly [GoalKind, number, number, number, number, number, PowerPlan | null];
+/** [hedef, sayı, hız, boşluk, en çok sapma, salınım, güçler, rüzgâr] */
+type Row = readonly [GoalKind, number, number, number, number, number, PowerPlan | null, number?];
 
 const plan = (first: number, every: number, ...kinds: PowerKind[]): PowerPlan => ({ first, every, kinds });
 
@@ -55,16 +57,33 @@ const GARDEN: readonly Row[] = [
   ["drops", 36, 475, 346, 340, 50, plan(3, 8, "giant", "shield")],
 ];
 
-const WORLDS: ReadonlyArray<readonly Row[]> = [GARDEN];
+/** Altın Çarşı: rüzgâr. İlk bölüm rüzgârsız (mıknatısla tanışma), sonra giderek sertleşir. */
+const BAZAAR: readonly Row[] = [
+  ["drops", 24, 400, 375, 310, 0, plan(3, 8, "magnet")],
+  ["gates", 14, 390, 380, 260, 0, null, 95],
+  ["drops", 28, 415, 370, 300, 0, plan(3, 8, "magnet"), 125],
+  ["perfects", 8, 400, 372, 270, 0, plan(4, 8, "slow")],
+  ["gates", 20, 430, 364, 310, 0, plan(4, 9, "shield"), 145],
+  ["smashes", 8, 440, 362, 330, 0, plan(2, 7, "giant"), 150],
+  ["drops", 34, 450, 357, 320, 0, plan(3, 8, "magnet", "shield"), 155],
+  ["perfects", 10, 425, 366, 270, 0, plan(3, 8, "slow", "shield"), 110],
+  ["gates", 26, 460, 352, 320, 50, plan(4, 8, "shield", "giant")],
+  ["smashes", 12, 465, 352, 330, 0, plan(2, 7, "giant"), 165],
+  ["drops", 40, 470, 350, 320, 0, plan(3, 7, "magnet", "giant"), 170],
+  ["gates", 30, 475, 348, 310, 35, plan(4, 7, "shield", "slow", "giant"), 160],
+];
+
+const WORLDS: ReadonlyArray<readonly Row[]> = [GARDEN, BAZAAR];
 
 export const LEVELS: readonly Level[] = WORLDS.flatMap((rows, world) =>
-  rows.map(([goal, count, speed, gap, swing, amp, powers], i): Level => ({
+  rows.map(([goal, count, speed, gap, swing, amp, powers, wind = 0], i): Level => ({
     index: world * LEVELS_PER_WORLD + i,
     world,
     goal,
     count,
     seed: 7001 + world * 100 + i,
     powers,
+    wind,
     pace: {
       // Bölüm içinde çok hafif hızlanma: sona doğru heyecan artsın.
       speed: (passed) => Math.min(speed + passed * 2, speed + 60),
@@ -138,23 +157,35 @@ export interface Scene {
   /** Hangi bölümden önce / sonra oynar. */
   before?: number;
   after?: number;
+  /** Bölüme bağlı değil: bu dünyanın adası tamamen onarılınca oynar. */
+  restored?: number;
   /** Konuşma sırası; metinler i18n'de (`scenes`, aynı uzunlukta). */
   speakers: readonly Speaker[];
   /** Gümbür bu sahnede mutlu mu? */
   happy?: boolean;
 }
 
-export type SceneId = "start" | "shield" | "taunt" | "giant" | "gardenEnd" | "gardenFixed";
+export type SceneId = "start" | "shield" | "taunt" | "giant" | "gardenEnd" | "gardenFixed"
+  | "bazaarStart" | "wind" | "bazaarTaunt" | "bazaarEnd" | "bazaarFixed";
 
 export const SCENES: readonly Scene[] = [
   { id: "start", before: 0, speakers: ["mina", "gumbur", "tugi", "mina"] },
   { id: "shield", before: 2, speakers: ["tugi", "mina"] },
   { id: "giant", before: 4, speakers: ["mina", "tugi"] },
   { id: "taunt", before: 9, speakers: ["gumbur", "tugi", "gumbur"] },
-  // Bölüme bağlı değil: ada tamamen onarılınca oynar.
-  { id: "gardenFixed", speakers: ["mina", "tugi", "gumbur"] },
+  { id: "gardenFixed", restored: 0, speakers: ["mina", "tugi", "gumbur"] },
   { id: "gardenEnd", after: 11, speakers: ["mina", "gumbur", "tugi", "mina"] },
+  { id: "bazaarStart", before: 12, speakers: ["mina", "gumbur", "tugi"] },
+  { id: "wind", before: 13, speakers: ["gumbur", "tugi", "mina"] },
+  { id: "bazaarTaunt", before: 20, speakers: ["gumbur", "tugi", "gumbur"] },
+  { id: "bazaarEnd", after: 23, speakers: ["mina", "gumbur", "tugi", "gumbur"] },
+  { id: "bazaarFixed", restored: 1, speakers: ["mina", "tugi", "gumbur"] },
 ];
+
+/** Sahnenin geçtiği dünya (arka plan için). */
+export function sceneWorld(s: Scene): number {
+  return s.restored ?? Math.floor((s.before ?? s.after ?? 0) / LEVELS_PER_WORLD);
+}
 
 export function sceneFor(p: StoryProgress, when: "before" | "after", index: number): Scene | null {
   return SCENES.find((s) => s[when] === index && !p.seen.includes(s.id)) ?? null;

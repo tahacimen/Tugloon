@@ -17,7 +17,7 @@ export interface Skin {
   knot: string;
   gloss: string;
   /** Üstüne çizilen kostüm. */
-  decor?: "strawberry";
+  decor?: "strawberry" | "melon";
   /** Rozet yerine bu dünyanın adası onarılınca açılır. */
   island?: number;
 }
@@ -78,6 +78,17 @@ export const SKINS: readonly Skin[] = [
     gloss: "rgba(255,225,220,.85)",
     decor: "strawberry",
     island: 0,
+  },
+  {
+    id: "karpuz",
+    need: 0,
+    inner: "#8CF070",
+    mid: "#35C455",
+    outer: "#0B7A3A",
+    knot: "#0B7A3A",
+    gloss: "rgba(235,255,225,.85)",
+    decor: "melon",
+    island: 1,
   },
 ];
 

@@ -185,6 +185,19 @@ export function tugi(g: G, x: number, y: number, r: number, skin: Skin, pose: Po
       for (const [a, b] of [[-36, 2], [-24, 27], [-8, 39], [10, 39], [25, 27], [38, 4], [0, 31]] as const) {
         oval(g, a, b, 2.6, 4.4, "#ffe36b");
       }
+    } else if (skin.decor === "melon") {
+      // Karpuz çizgileri: tepeden dibe, kenara doğru kavislenen zikzaklar.
+      g.strokeStyle = "#0a6b34";
+      g.lineWidth = 6;
+      g.lineJoin = "round";
+      for (const k of [-44, -23, 0, 23, 44]) {
+        g.beginPath();
+        for (let i = 0; i <= 12; i++) {
+          const a = i / 12;
+          g.lineTo(k * Math.sin(Math.PI * (0.08 + a * 0.84)) + (i % 2 ? 2.5 : -2.5), -54 + a * 110);
+        }
+        g.stroke();
+      }
     }
     box(g, -60, -34, 120, 9, 0, "#7a3a12");
     g.restore();
@@ -193,6 +206,9 @@ export function tugi(g: G, x: number, y: number, r: number, skin: Skin, pose: Po
         poly(g, i % 2 ? "#27a844" : "#46d162", i * 7 - 7, -53, i * 7 + 7, -53, i * 14, -40 + Math.abs(i) * 2);
       }
       box(g, -3, -66, 6, 16, 3, "#27a844");
+    } else if (skin.decor === "melon") {
+      stroke(g, 7, -58, 7, Math.PI, TAU * 0.95, "#5a8a1f", 4.5);
+      oval(g, -9, -55, 11, 5, "#46d162");
     }
 
     oval(g, -25, -36, 8, 12, skin.gloss, 0.75);
@@ -512,6 +528,18 @@ const flower = (g: G, x: number, y: number, c: string): void => {
   oval(g, x, y, 4.5, 4.5, "#ffd92e");
 };
 
+/** Çarşı kulesi; tepesindeki yıldız hafifçe sallanır. */
+const dome = (g: G, x: number, s: number, c: string, d: string, t: number): void =>
+  at(g, x, 0, s, () => {
+    box(g, -38, -70, 76, 74, 6, "#ffe9c4");
+    box(g, 8, -70, 30, 74, 6, "#f2b978");
+    oval(g, 0, -74, 42, 40, d);
+    oval(g, -5, -78, 34, 33, c);
+    box(g, -3, -136, 6, 28, 2, "#c26a00");
+    star(g, Math.sin(t * 1.6) * 1.5, -140, 11 + Math.sin(t * 3) * 0.8);
+    box(g, -14, -40, 28, 44, 14, "#8b2b52");
+  });
+
 /**
  * Onarılabilen adaların parçaları; sıra isles.ts'teki REPAIRS ile aynıdır.
  * t = saniye: onarılmış parçalar canlıdır (değirmen döner, su akar).
@@ -565,11 +593,67 @@ export const ISLE_PARTS: ReadonlyArray<readonly IslePart[]> = [
       draw: (g, t) => mill(g, 40, 2, 1.05, 0.4 + t * 0.7),
     },
   ],
+  // Altın Çarşı
+  [
+    {
+      z: 1, grows: false, at: [0, 0],
+      draw: (g) => {
+        rock(g, "#ffd257", "#e88a14");
+        // Meydan taşları
+        for (const [x, y, w] of [[-120, 18, 22], [-70, 27, 18], [80, 26, 20], [130, 16, 24], [168, 4, 14]] as const) {
+          oval(g, x, y, w, 5, "#f0a52c");
+        }
+      },
+    },
+    {
+      z: 4, grows: true, at: [0, -20],
+      draw: (g, t) => {
+        for (const x of [-62, 60]) {
+          box(g, x - 26, -20, 4, 34, 1, "#8a4a1c");
+          box(g, x + 22, -20, 4, 34, 1, "#8a4a1c");
+          for (let k = -2; k < 2; k++) {
+            const wave = Math.sin(t * 2.4 + k) * 1.5;
+            box(g, x + k * 15, -34, 15, 21 + wave, 3, k % 2 ? "#fff" : "#ff3d5e");
+          }
+          box(g, x - 30, 0, 60, 15, 4, "#a85a1f");
+          ["#ff7a2b", "#43c93f", "#ffd02e", "#ff3d5e"].forEach((c, i) => oval(g, x - 19 + i * 13, -2, 7, 7, c));
+        }
+      },
+    },
+    {
+      z: 5, grows: true, at: [0, -10],
+      draw: (g, t) => {
+        oval(g, 0, 26, 44, 13, "#c9dcf2");
+        oval(g, 0, 21, 44, 13, "#f3f8ff");
+        oval(g, 0, 20, 36, 9, "#2fb4ff");
+        box(g, -5, -14, 10, 34, 3, "#dfeafa");
+        oval(g, 0, -14, 17, 6, "#f3f8ff");
+        oval(g, 0, -15, 12, 3.5, "#6fdcff");
+        for (const s of [-1, 1]) {
+          for (let i = 0; i < 4; i++) {
+            const p = (t * 1.1 + i / 4 + (s > 0 ? 0.12 : 0)) % 1;
+            oval(g, s * (3 + p * 24), -22 - Math.sin(p * Math.PI) * 15 + p * 40, 3.6, 5, "#a5efff");
+          }
+        }
+      },
+    },
+    {
+      z: 2, grows: true, at: [0, -90],
+      draw: (g, t) => {
+        dome(g, -115, 0.95, "#2fd3c4", "#0a8f8a", t);
+        dome(g, 112, 1, "#ff5b9a", "#c4094e", t + 1);
+      },
+    },
+    {
+      z: 3, grows: true, at: [0, -140],
+      draw: (g, t) => dome(g, 0, 1.35, "#ff9320", "#cf5400", t),
+    },
+  ],
 ];
 
 const zOrder = (parts: readonly IslePart[]): IslePart[] => [...parts].sort((a, b) => a.z - b.z);
 
-let grayParts: HTMLCanvasElement[][] | null = null;
+const grayParts: HTMLCanvasElement[][] = [];
 
 /**
  * Onarım durumuna göre ada: yapılmamış parçalar gri, yapılmışlar renkli ve canlı.
@@ -579,20 +663,18 @@ export function drawIsle(
   g: G, world: number, fixed: number, t: number, fresh: { part: number; age: number } | null = null,
 ): void {
   // Ölçek 1.5: onarım ekranında büyütülünce bulanıklaşmasın.
-  grayParts ??= ISLE_PARTS.map((parts) =>
-    parts.map((p) =>
-      makeGray(690, 750, (c) => {
-        c.translate(345, 378);
-        c.scale(1.5, 1.5);
-        p.draw(c, 0);
-      }),
-    ),
-  );
   const parts = ISLE_PARTS[world]!;
+  const gray = (grayParts[world] ??= parts.map((p) =>
+    makeGray(690, 750, (c) => {
+      c.translate(345, 378);
+      c.scale(1.5, 1.5);
+      p.draw(c, 0);
+    }),
+  ));
   for (const p of zOrder(parts)) {
     const i = parts.indexOf(p);
     const age = fresh?.part === i ? fresh.age : Infinity;
-    if (!(fixed & (1 << i)) || age < 0.5) g.drawImage(grayParts[world]![i]!, -230, -252, 460, 500);
+    if (!(fixed & (1 << i)) || age < 0.5) g.drawImage(gray[i]!, -230, -252, 460, 500);
     if (!(fixed & (1 << i))) continue;
     if (age > 1.2) {
       p.draw(g, t);
@@ -619,24 +701,7 @@ export const ISLANDS: ReadonlyArray<(g: G) => void> = [
   },
   // Altın Çarşı
   (g) => {
-    rock(g, "#ffd257", "#e88a14");
-    const dome = (x: number, s: number, c: string, d: string): void =>
-      at(g, x, 0, s, () => {
-        box(g, -38, -70, 76, 74, 6, "#ffe9c4");
-        box(g, 8, -70, 30, 74, 6, "#f2b978");
-        oval(g, 0, -74, 42, 40, d);
-        oval(g, -5, -78, 34, 33, c);
-        box(g, -3, -136, 6, 28, 2, "#c26a00");
-        star(g, 0, -140, 11);
-        box(g, -14, -40, 28, 44, 14, "#8b2b52");
-      });
-    dome(-110, 0.9, "#2fd3c4", "#0a8f8a");
-    dome(105, 0.95, "#ff5b9a", "#c4094e");
-    dome(0, 1.35, "#ff9320", "#cf5400");
-    for (const x of [-60, 55]) {
-      for (let k = -2; k < 2; k++) box(g, x + k * 15, -22, 15, 20, 3, k % 2 ? "#fff" : "#ff3d5e");
-      box(g, x - 28, 0, 56, 14, 4, "#a85a1f");
-    }
+    for (const p of zOrder(ISLE_PARTS[1]!)) p.draw(g, 0);
   },
   // Fener Vadisi
   (g) => {

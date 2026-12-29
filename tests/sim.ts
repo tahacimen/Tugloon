@@ -35,6 +35,7 @@ import {
   HEARTS,
   LEVELS,
   LEVELS_PER_WORLD,
+  OPEN_WORLDS,
   type Level,
   SCENES,
   createStory,
@@ -44,6 +45,7 @@ import {
   recordStars,
   sceneFor,
 } from "../src/game/levels";
+import { Wind } from "../src/game/wind";
 import { REPAIRS, canRepairAny, isFixed, isleDone, repair, starBalance } from "../src/game/isles";
 import { ISLE_PARTS } from "../src/render/art";
 import { type Item, ItemField, POWERS } from "../src/game/items";
@@ -530,7 +532,7 @@ section("10. World izleme alanları (gerçek oyun döngüsü)");
   const stubAudio = {
     unlock: noop, resume: noop, suspend: noop, setEnabled: noop, setWind: noop,
     pass: noop, perfect: noop, comboLost: noop, die: noop, record: noop, click: noop,
-    drop: noop, power: noop, smash: noop, shieldBreak: noop, hurt: noop, win: noop,
+    drop: noop, power: noop, smash: noop, shieldBreak: noop, hurt: noop, win: noop, gust: noop,
     enabled: false,
   } as unknown as ConstructorParameters<typeof World>[1];
   const stubHaptics = {
@@ -992,8 +994,11 @@ section("14. Hikaye bölümleri");
 
   interface Result { stars: number; time: number; progress: number; badges: number }
 
-  /** slip: parmak kayması (DB, ±). Hata tohumlu, tekrarlanabilir. */
-  const play = (level: Level, slip: number, seed = 1, maxSec = 180): Result => {
+  /**
+   * slip: parmak kayması (DB, ±). Hata tohumlu, tekrarlanabilir.
+   * heed: rüzgârın ne kadarını dengeliyor (1 = tam, 0 = rüzgârı hiç umursamıyor).
+   */
+  const play = (level: Level, slip: number, seed = 1, heed = 1, maxSec = 180): Result => {
     const p = { handleX: WORLD_W / 2, held: true };
     const input = {
       get handleX() { return p.handleX; },
@@ -1018,7 +1023,7 @@ section("14. Hikaye bölümleri");
         target = n;
         miss = rng.range(-slip, slip);
       }
-      p.handleX = (n?.gapCenter ?? WORLD_W / 2) + miss;
+      p.handleX = (n?.gapCenter ?? WORLD_W / 2) + miss - w.windPush * heed;
       w.step(T.FIXED_DT);
     }
     out.time = i * T.FIXED_DT;
@@ -1026,7 +1031,7 @@ section("14. Hikaye bölümleri");
     return out;
   };
 
-  check("ilk dünyada 12 bölüm", LEVELS.filter((l) => l.world === 0).length === LEVELS_PER_WORLD);
+  check("her açık dünyada 12 bölüm", LEVELS.length === OPEN_WORLDS * LEVELS_PER_WORLD);
   check("bölüm sıraları kesintisiz", LEVELS.every((l, i) => l.index === i));
 
   const keepRope = { rope: T.ROPE_LEN, k: T.K_TAUT, c: T.C_TAUT };
@@ -1053,6 +1058,61 @@ section("14. Hikaye bölümleri");
     times.every((s) => s >= 10 && s <= 75),
     times.map((s) => s.toFixed(0)).join(" "),
   );
+
+  // Rüzgâr
+  const windy = LEVELS.filter((l) => l.wind > 0);
+  check("rüzgâr yalnız 2. dünyadan itibaren", windy.length > 0 && windy.every((l) => l.world > 0));
+  check(
+    "rüzgârla tanışma bölümü, rüzgârı umursamayana da geçilebilir",
+    [1, 2, 3, 4].every((s) => play(windy[0]!, 40, s, 0).stars > 0),
+  );
+  const tally = (heed: number): number =>
+    windy.slice(1).reduce((n, l) => n + [1, 2, 3, 4].reduce((m, s) => m + play(l, 60, s, heed).stars, 0), 0);
+  const [heeded, half, ignored] = [tally(1), tally(0.5), tally(0)];
+  check(
+    "rüzgârı dengeleyen belirgin fazla yıldız alıyor",
+    heeded > half && half > ignored && ignored < heeded * 0.75,
+    `tam ${heeded}, yarım ${half}, hiç ${ignored} / ${(windy.length - 1) * 12}`,
+  );
+  {
+    const drift = (rope: "short" | "long"): number => {
+      applyRope(rope);
+      const b = createBalloon();
+      const w = new Wind();
+      w.reset(5, 100);
+      let far = 0;
+      for (let i = 0; i < 120 * 6; i++) {
+        w.step(T.FIXED_DT);
+        b.vx += w.push * T.K_TAUT * T.FIXED_DT;
+        stepBalloon(b, WORLD_W / 2, true, T.FIXED_DT);
+        far = Math.max(far, Math.abs(b.x - WORLD_W / 2));
+      }
+      return far;
+    };
+    const [a, b] = [drift("short"), drift("long")];
+    check("rüzgâr her ipte aynı kadar iter", Math.abs(a - b) < 8 && a > 95 && a < 120, `${a.toFixed(0)} / ${b.toFixed(0)} DB`);
+    applyRope("medium");
+
+    const w = new Wind();
+    w.reset(9, 100);
+    let warned = 0;
+    let least = Infinity;
+    let flips = 0;
+    let dir = w.dir;
+    for (let i = 0; i < 120 * 120; i++) {
+      const began = w.step(T.FIXED_DT);
+      if (w.show > 0.1) warned += T.FIXED_DT;
+      if (began) least = Math.min(least, warned);
+      if (w.show < 0.05) warned = 0;
+      if (w.dir !== dir) {
+        flips++;
+        dir = w.dir;
+        if (Math.abs(w.push) > 2) least = -1;
+      }
+    }
+    check("her esinti en az 0,9 s önceden belli", least >= 0.9 && least < Infinity, `${least.toFixed(2)} s`);
+    check("rüzgâr iki yönden de esiyor", flips > 5);
+  }
 
   // Canlar: hep duvara süren oyuncu kaybeder; yıldız ve rozet almaz.
   {
@@ -1127,12 +1187,14 @@ section("15. Ada onarımı");
   check("yıldız yetince açılır", canRepairAny(st, 0) && repair(st, 0, 0) && isFixed(st, 0, 0));
   check("yıldız harcanır, bölümdeki yıldız kalır", starBalance(st) === 0 && st.stars[0] === 3);
   check("aynı parça iki kez alınmaz", !repair(st, 0, 0));
+  check("her açık dünyanın adası var", REPAIRS.length === OPEN_WORLDS && SCENES.filter((s) => s.restored !== undefined).length === OPEN_WORLDS);
   check("olmayan parça/dünya güvenli", !repair(st, 0, 9) && !repair(st, 4, 0) && !isleDone(st, 4));
 
-  const total = REPAIRS[0]!.reduce((n, r) => n + r.cost, 0);
+  const totals = REPAIRS.map((parts) => parts.reduce((n, r) => n + r.cost, 0));
+  const total = totals[0]!;
   const max = LEVELS_PER_WORLD * HEARTS;
-  check("ada, yıldızların hepsi olmadan bitebilir", total <= max - 4, `${total}/${max}`);
-  check("her bölümde iki yıldız tek başına yetmez", total > LEVELS_PER_WORLD * 2);
+  check("adalar, yıldızların hepsi olmadan bitebilir", totals.every((n) => n <= max - 4), totals.join(", "));
+  check("her bölümde iki yıldız tek başına yetmez", totals.every((n) => n > LEVELS_PER_WORLD * 2));
 
   for (let i = 0; i < LEVELS_PER_WORLD; i++) recordStars(st, i, 3);
   for (let i = 1; i < 5; i++) repair(st, 0, i);

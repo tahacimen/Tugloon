@@ -27,6 +27,7 @@ import {
   levelOpen,
   recordStars,
   sceneFor,
+  sceneWorld,
   starsOf,
   worldStars,
 } from "./game/levels";
@@ -493,7 +494,8 @@ function paintMap(): void {
 
   world.mapView = {
     world: shownWorld,
-    here: open ? here - shownWorld * LEVELS_PER_WORLD : null,
+    open,
+    here: LEVELS[here]!.world === shownWorld ? here % LEVELS_PER_WORLD : null,
     vivid: open ? 0.4 + (0.6 * got) / max : 0.35,
     fixed: state.story.repairs[shownWorld] ?? 0,
   };
@@ -507,7 +509,8 @@ function paintMap(): void {
   mapNext.setAttribute("aria-label", t().nextWorld);
   mapSoon.hidden = open;
   mapSoon.textContent = t().soonText;
-  mapIsle.hidden = !open;
+  // Bir dünyaya gelmeden adası onarılamaz.
+  mapIsle.hidden = !open || !levelOpen(state.story, shownWorld * LEVELS_PER_WORLD);
   mapIsle.textContent = isleDone(state.story, shownWorld) ? t().seeIsle : t().repairIsle;
   // Yıldız yetiyorsa altın renkte ve hareketli: gidilecek yer belli olsun.
   mapIsle.classList.toggle("is-ready", open && canRepairAny(state.story, shownWorld));
@@ -620,7 +623,8 @@ function openIsle(w: number): void {
 }
 
 function isleScenePending(w: number): boolean {
-  return w === 0 && !state.story.seen.includes("gardenFixed");
+  const scene = SCENES.find((s) => s.restored === w);
+  return scene !== undefined && !state.story.seen.includes(scene.id);
 }
 
 /** Ada bitti: kısa sahne, sonra kostüm hediyesi. */
@@ -635,7 +639,7 @@ function finishIsle(w: number): void {
     openIsle(w);
     if (gift) showToast(t().newCostume(skinName(gift.id)));
   };
-  const scene = SCENES.find((s) => s.id === "gardenFixed");
+  const scene = SCENES.find((s) => s.restored === w);
   if (scene) {
     // Kostüm sahnede üstünde olsun: metin ondan söz ediyor.
     if (gift) world.skin = gift;
@@ -686,7 +690,9 @@ function showLevel(level: Level, result: number | null = null): void {
       ? t().winText[(result as 1 | 2 | 3) - 1]!
       : result === 0
         ? t().almost(Math.min(done, level.count), level.count)
-        : t().heartsHint;
+        : level.wind > 0
+          ? t().windHint
+          : t().heartsHint;
 
     lvPrimary.textContent = won ? (next ? t().next : t().go) : result === 0 ? t().retry : t().play;
     lvPrimary.onclick = () => {
@@ -755,6 +761,7 @@ function finishLevel(level: Level, stars: number): void {
 
 /** Konuşma sahnesi. Bitince ya da geçilince `then` çalışır ve bir daha gösterilmez. */
 function showTalk(scene: Scene, then: () => void): void {
+  world.talkView.world = sceneWorld(scene);
   world.enterScene("talk");
   overlay.hidden = false;
   pauseBtn.hidden = true;
