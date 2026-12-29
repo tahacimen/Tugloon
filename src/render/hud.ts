@@ -1,7 +1,8 @@
 import type { PowerKind } from "../game/items";
+import { type GoalKind, HEARTS } from "../game/levels";
 import type { Skin } from "../game/skins";
 import { WORLD_W } from "../game/tuning";
-import { FONT, type G, INK, RAINBOW, at, box, candyText, drop, lin, powerIcon } from "./art";
+import { FONT, type G, INK, RAINBOW, at, box, candyText, drop, goalIcon, heart, lin, powerIcon } from "./art";
 
 /** Ekranda beliren kısa yazı: "Süper!", güç adı, dünya adı. */
 export interface Shout {
@@ -24,25 +25,40 @@ export interface HudState {
   /** Etkin güçler ve kalan oranları. */
   powers: Array<[PowerKind, number]>;
   skin: Skin;
+  story: { hearts: number; done: number; count: number; goal: GoalKind } | null;
 }
 
 export function drawHud(g: G, s: HudState, nowMs: number): void {
   const y = s.top + 34;
+  const fill = s.story ? s.story.done / s.story.count : s.vivid;
 
   // Renk çubuğu
   box(g, 34, y + 7, 350, 78, 39, "#1c0a4a40");
   box(g, 34, y, 350, 78, 39, "#fff");
   box(g, 108, y + 21, 252, 36, 18, "#ddd3f2");
-  if (s.vivid > 0.02) {
+  if (fill > 0.02) {
     g.save();
     g.beginPath();
-    g.rect(108, y, Math.max(20, 252 * s.vivid), 78);
+    g.rect(108, y, Math.max(20, 252 * Math.min(1, fill)), 78);
     g.clip();
     box(g, 108, y + 21, 252, 36, 18, lin(g, 108, 0, 360, 0, ...RAINBOW));
     box(g, 120, y + 26, 228, 8, 4, "#fff7");
     g.restore();
   }
-  drop(g, 72, y + 42, 19, s.vivid > 0.99 && Math.sin(nowMs / 120) > 0 ? "#ffd92e" : "#ff3d81");
+  g.lineJoin = "round";
+  if (s.story) {
+    at(g, 72, y + 39, 0.62, () => goalIcon(g, s.story!.goal, s.skin));
+    const text = `${Math.min(s.story.done, s.story.count)}/${s.story.count}`;
+    g.textAlign = "center";
+    g.font = `800 40px ${FONT}`;
+    g.lineWidth = 9;
+    g.strokeStyle = "#fff";
+    g.strokeText(text, 234, y + 53);
+    g.fillStyle = INK;
+    g.fillText(text, 234, y + 53);
+  } else {
+    drop(g, 72, y + 42, 19, s.vivid > 0.99 && Math.sin(nowMs / 120) > 0 ? "#ffd92e" : "#ff3d81");
+  }
 
   g.textAlign = "left";
   g.font = `600 34px ${FONT}`;
@@ -53,10 +69,18 @@ export function drawHud(g: G, s: HudState, nowMs: number): void {
   g.fillStyle = "#fff";
   g.fillText(s.label, 48, y + 122);
 
-  // Skor
+  // Hikayede canlar, diğer modlarda skor
   g.textAlign = "center";
-  candyText(g, String(s.points), WORLD_W / 2, y + 96, 116, "#fff");
-  if (s.multiplier > 1) candyText(g, `×${s.multiplier}`, WORLD_W / 2, y + 166, 60, "#ffd92e");
+  if (s.story) {
+    for (let i = 0; i < HEARTS; i++) {
+      const alive = i < s.story.hearts;
+      const beat = alive && s.story.hearts === 1 ? 1 + Math.sin(nowMs / 130) * 0.1 : 1;
+      at(g, WORLD_W / 2 + 40 + (i - 1) * 92, y + 40, 1.25 * beat, () => heart(g, alive));
+    }
+  } else {
+    candyText(g, String(s.points), WORLD_W / 2, y + 96, 116, "#fff");
+  }
+  if (!s.story && s.multiplier > 1) candyText(g, `×${s.multiplier}`, WORLD_W / 2, y + 166, 60, "#ffd92e");
 
   // Etkin güçler, kalan süre halkasıyla
   s.powers.forEach(([kind, left], i) => {

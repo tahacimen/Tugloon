@@ -1,5 +1,6 @@
 import type { Barrier } from "./barriers";
 import { createRng } from "../core/rng";
+import type { PowerPlan } from "./levels";
 import { T, WORLD_W } from "./tuning";
 
 export type PowerKind = "shield" | "magnet" | "slow" | "rocket" | "giant";
@@ -28,12 +29,15 @@ export class ItemField {
   readonly list: Item[] = [];
 
   private rng = createRng();
+  private plan: PowerPlan | null | undefined;
   private count = 0;
   private nextPower = 0;
   private powerIndex = 0;
   private prevCenter = WORLD_W / 2;
 
-  reset(seed: number): void {
+  /** @param plan Hikaye bölümünün güç planı; null = güç yok, verilmezse sonsuz mod. */
+  reset(seed: number, plan?: PowerPlan | null): void {
+    this.plan = plan;
     this.rng.reseed(seed ^ 0x5bd1e995);
     this.count = 0;
     this.powerIndex = 0;
@@ -58,7 +62,12 @@ export class ItemField {
       this.list.push({ x: b.gapCenter, y: midY, power: null, color: n * 2, gate: b });
 
       let power: PowerKind | null = null;
-      if (n === this.nextPower) {
+      if (this.plan !== undefined) {
+        const p = this.plan;
+        if (p && n >= p.first && (n - p.first) % p.every === 0) {
+          power = p.kinds[((n - p.first) / p.every) % p.kinds.length]!;
+        }
+      } else if (n === this.nextPower) {
         // İlk beş güç sabit sırayla tanıtılır, sonrası rastgele.
         power =
           POWERS[this.powerIndex] ?? POWERS[Math.floor(this.rng.next() * POWERS.length)]!;

@@ -8,6 +8,8 @@
  * Bu modül saftır (DOM'a dokunmaz); world ve main güvenle import edebilir.
  */
 
+import type { GoalKind, SceneId, Speaker } from "./game/levels";
+
 export type Lang = "tr" | "en";
 
 const BADGE_IDS = [
@@ -24,6 +26,30 @@ type SkinId = (typeof SKIN_IDS)[number];
 type PowerId = "shield" | "magnet" | "slow" | "rocket" | "giant";
 
 interface Strings {
+  // hikaye
+  story: string;
+  endless: string;
+  map: string;
+  next: string;
+  skip: string;
+  go: string;
+  soon: string;
+  soonText: string;
+  prevWorld: string;
+  nextWorld: string;
+  level: (n: number) => string;
+  levelLocked: string;
+  goalText: Record<GoalKind, (n: number) => string>;
+  heartsHint: string;
+  levelWon: string;
+  levelLost: string;
+  almost: (done: number, count: number) => string;
+  winText: readonly [string, string, string];
+  starsLabel: (n: number) => string;
+  storyStars: string;
+  speakers: Record<Speaker, string>;
+  scenes: Record<SceneId, readonly string[]>;
+
   // menü / butonlar
   play: string;
   retry: string;
@@ -107,6 +133,60 @@ interface Strings {
 }
 
 const TR: Strings = {
+  story: "Hikaye",
+  endless: "Sonsuz",
+  map: "Harita",
+  next: "Sıradaki bölüm",
+  skip: "Geç",
+  go: "Devam",
+  soon: "Yakında",
+  soonText: "Bu dünya henüz hazırlanıyor.",
+  prevWorld: "Önceki dünya",
+  nextWorld: "Sonraki dünya",
+  level: (n) => `Bölüm ${n}`,
+  levelLocked: "Önce bir önceki bölümü bitir.",
+  goalText: {
+    drops: (n) => `${n} renk damlası topla`,
+    gates: (n) => `${n} kapıdan geç`,
+    perfects: (n) => `${n} kez kapının tam ortasından geç`,
+    smashes: (n) => `Dev Tugi ile ${n} kapı kır`,
+  },
+  heartsHint: "Kalan her can bir yıldız.",
+  levelWon: "Bölüm tamam!",
+  levelLost: "Canların bitti",
+  almost: (done, count) => `Hedefin ${done}/${count} kadarını yaptın.`,
+  winText: ["Bitirdin! Az çarparsan daha çok yıldız gelir.", "Çok iyi! Bir yıldız daha var.", "Kusursuz! Hiç çarpmadın."],
+  starsLabel: (n) => `${n}/3 yıldız`,
+  storyStars: "Hikaye yıldızı",
+  speakers: { mina: "Mina", tugi: "Tugi", gumbur: "Gümbür" },
+  scenes: {
+    start: [
+      "Bugün Gökada'nın bayramı! Tugi, hazır mısın?",
+      "Bayram mı? Beni kimse çağırmadı! O zaman bütün renkler benim!",
+      "Mina, her yer soluyor! Renkler damla damla dökülüyor!",
+      "İpini sıkı tutuyorum Tugi. Damlaları birlikte toplayacağız!",
+    ],
+    shield: [
+      "Şu mavi baloncuk ne?",
+      "Kalkan! Onu alırsan bir çarpma canını yakmaz.",
+    ],
+    giant: [
+      "Tugi, turuncu baloncuğu yakala. Seni kocaman yapacak!",
+      "Kocaman mı? O zaman kapıları ben kırarım!",
+    ],
+    taunt: [
+      "Hâlâ mı geliyorsunuz? Kapıları sallayayım da görün!",
+      "Gümbür, neden bu kadar kızgınsın?",
+      "Kızgın değilim! Sadece... boş ver. Geçemezsiniz işte!",
+    ],
+    gardenEnd: [
+      "Sabah Bahçesi yine rengârenk! Başardık!",
+      "Hıh! Altın Çarşı'nın renkleri hâlâ bende.",
+      "Mina, sesi biraz üzgün geliyordu, duydun mu?",
+      "Duydum. Peşinden gidelim, belki konuşur.",
+    ],
+  },
+
   play: "Oyna",
   retry: "Tekrar dene",
   daily: "Günün Koşusu",
@@ -233,6 +313,60 @@ const TR: Strings = {
 };
 
 const EN: Strings = {
+  story: "Story",
+  endless: "Endless",
+  map: "Map",
+  next: "Next level",
+  skip: "Skip",
+  go: "Continue",
+  soon: "Coming soon",
+  soonText: "This world is still being built.",
+  prevWorld: "Previous world",
+  nextWorld: "Next world",
+  level: (n) => `Level ${n}`,
+  levelLocked: "Finish the previous level first.",
+  goalText: {
+    drops: (n) => `Collect ${n} color drops`,
+    gates: (n) => `Pass ${n} gates`,
+    perfects: (n) => `Pass through the exact center ${n} times`,
+    smashes: (n) => `Smash ${n} gates as Giant Tugi`,
+  },
+  heartsHint: "Every heart you keep is a star.",
+  levelWon: "Level complete!",
+  levelLost: "Out of hearts",
+  almost: (done, count) => `You got ${done} of ${count}.`,
+  winText: ["You made it! Fewer bumps earn more stars.", "Great! One more star to get.", "Flawless! Not a single bump."],
+  starsLabel: (n) => `${n} of 3 stars`,
+  storyStars: "Story stars",
+  speakers: { mina: "Mina", tugi: "Tugi", gumbur: "Rumble" },
+  scenes: {
+    start: [
+      "Today is the Sky Isles festival! Ready, Tugi?",
+      "A festival? Nobody invited me! Then all the colors are mine!",
+      "Mina, everything is fading! The colors are falling as drops!",
+      "I've got your string, Tugi. We'll collect them together!",
+    ],
+    shield: [
+      "What's that blue bubble?",
+      "A shield! Grab it and one bump won't hurt you.",
+    ],
+    giant: [
+      "Tugi, catch the orange bubble. It makes you huge!",
+      "Huge? Then I'll smash those gates myself!",
+    ],
+    taunt: [
+      "Still coming? Let's see you pass when I shake the gates!",
+      "Rumble, why are you so angry?",
+      "I'm not angry! I'm just... never mind. You won't get past!",
+    ],
+    gardenEnd: [
+      "The Morning Garden is full of color again! We did it!",
+      "Hmph! I still have the colors of the Golden Bazaar.",
+      "Mina, he sounded a little sad. Did you hear it?",
+      "I did. Let's follow him. Maybe he'll talk to us.",
+    ],
+  },
+
   play: "Play",
   retry: "Retry",
   daily: "Daily Run",

@@ -762,3 +762,246 @@ body {
     padding-block: 7px 4px;
   }
 }
+
+/* ------------------------------------------------------------------- harita */
+
+.overlay--clear {
+  background: none;
+  padding: 0;
+}
+
+.map,
+.talk {
+  position: absolute;
+  inset: 0;
+}
+
+.map[hidden],
+.talk[hidden],
+.map [hidden] {
+  display: none;
+}
+
+.map__head {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 14px;
+  right: 14px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.map__back {
+  font-size: 1rem;
+  min-height: 44px;
+  padding-inline: 14px;
+}
+
+.map__title {
+  margin: 0;
+  text-align: center;
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  -webkit-text-stroke: 6px #4a1c9c;
+  paint-order: stroke fill;
+}
+
+.map__stars {
+  margin: 0;
+  padding: 9px 12px 6px;
+  border-radius: 99px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.map__nav {
+  top: 27%;
+  z-index: 1;
+}
+
+.map__nav--prev {
+  left: 12px;
+  right: auto;
+}
+
+.map__nav--next {
+  right: 12px;
+}
+
+.map__nav svg {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map__soon {
+  position: absolute;
+  left: 50%;
+  bottom: 14%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 86%;
+  padding: 12px 20px 9px;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Bölüm düğmesi: merkezi tam yol noktasında. */
+.node {
+  position: absolute;
+  width: 56px;
+  height: 54px;
+  margin: -27px 0 0 -28px;
+  padding: 4px 0 0;
+  border: 0;
+  border-radius: 50%;
+  font-family: var(--font);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  cursor: pointer;
+}
+
+.node.is-done {
+  background: linear-gradient(#55d9ff, #1187ef);
+  box-shadow: 0 5px 0 #0a55ab, inset 0 0 0 4px #ffffffb0;
+}
+
+.node.is-here {
+  background: linear-gradient(#ff8fb8, #f5266f);
+  box-shadow: 0 5px 0 #a80f48, inset 0 0 0 4px #ffffffd0;
+  animation: node-pulse 1.1s ease-in-out infinite alternate;
+}
+
+.node.is-locked {
+  background: #8d86a8;
+  box-shadow: 0 5px 0 #5f5780, inset 0 0 0 4px #ffffff55;
+  color: #f1edfb;
+}
+
+.node canvas {
+  position: absolute;
+  left: 50%;
+  bottom: -13px;
+  width: 64px;
+  height: 24px;
+  margin-left: -32px;
+  pointer-events: none;
+}
+
+.node:focus-visible,
+.map__nav:focus-visible {
+  outline: 4px solid var(--gold);
+  outline-offset: 3px;
+}
+
+@keyframes node-pulse {
+  to {
+    transform: scale(1.1);
+  }
+}
+
+/* -------------------------------------------------------------- bölüm kartı */
+
+.lv-stars {
+  width: 224px;
+  height: 80px;
+}
+
+.lv-goal {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+  text-align: left;
+}
+
+.lv-goal canvas {
+  width: 56px;
+  height: 56px;
+}
+
+.panel .lv-goal p {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* ----------------------------------------------------------------- konuşma */
+
+.talk {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 0 18px calc(env(safe-area-inset-bottom, 0px) + 24px);
+}
+
+.talk__box {
+  position: relative;
+  min-height: 132px;
+  padding: 26px 18px 14px;
+  border-radius: 26px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 4px #b493f0, 0 7px 0 #7a4bd6;
+}
+
+.talk__name {
+  position: absolute;
+  top: -18px;
+  left: 18px;
+  margin: 0;
+  padding: 8px 16px 4px;
+  border-radius: 14px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #fff;
+  background: #d3125a;
+}
+
+.talk__box[data-who="mina"] .talk__name {
+  background: #6a26cf;
+}
+
+.talk__box[data-who="gumbur"] .talk__name {
+  background: #4a3a96;
+}
+
+.talk__text {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.talk__row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.talk__row .toggle {
+  min-height: 48px;
+}

@@ -118,6 +118,19 @@ export class Audio {
     this.tone(294, 0.25, "sine", 0.12);
   }
 
+  /** Can gitti. */
+  hurt(): void {
+    this.noise(0.22, 900, 140, 0.26);
+    this.tone(196, 0.25, "triangle", 0.14);
+  }
+
+  /** Bölüm kazanıldı: yükselen akor. */
+  win(): void {
+    [0, 2, 4, 5, 7].forEach((i, n) => {
+      window.setTimeout(() => this.tone(PENTATONIC[i]!, 0.45, "triangle", 0.14), n * 100);
+    });
+  }
+
   /** Combo kaybı: alçalan yumuşak ton. */
   comboLost(): void {
     const ctx = this.ctx;

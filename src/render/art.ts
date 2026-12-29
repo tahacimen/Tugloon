@@ -6,6 +6,7 @@
  */
 import type { Skin } from "../game/skins";
 import type { PowerKind } from "../game/items";
+import type { GoalKind } from "../game/levels";
 
 export type G = CanvasRenderingContext2D;
 type Paint = string | CanvasGradient;
@@ -390,6 +391,46 @@ export function powerIcon(g: G, kind: PowerKind, skin: Skin): void {
       disc("#fff0a0", "#ff8a2b", "#e0301e");
       tugi(g, 0, 1, 25, skin);
       for (const k of [-1, 1]) poly(g, "#fff", k * 38, 0, k * 28, -9, k * 28, 9);
+      break;
+  }
+}
+
+/** Can. Merkez (0,0), yaklaşık 60 geniş. */
+export function heart(g: G, alive: boolean): void {
+  for (const [k, c] of [[1.28, "#fff"], [1, alive ? "#ff2f5e" : "#b3abc9"]] as const) {
+    at(g, 0, 0, k, () => {
+      g.fillStyle = c;
+      g.beginPath();
+      g.moveTo(0, 26);
+      g.bezierCurveTo(-46, -4, -24, -36, 0, -13);
+      g.bezierCurveTo(24, -36, 46, -4, 0, 26);
+      g.fill();
+    });
+  }
+  oval(g, -11, -10, 5, 6, "#fffb");
+}
+
+/** Bölüm hedefi simgesi, yarıçap 50. */
+export function goalIcon(g: G, goal: GoalKind, skin: Skin): void {
+  switch (goal) {
+    case "drops":
+      drop(g, 0, 6, 30, "#ff3d81");
+      break;
+    case "gates":
+      // Üst üste iki kapı ve aralarından yukarı ok
+      for (const [y, c] of [[-34, 0], [14, 1]] as const) {
+        at(g, 0, y, 0.42, () => {
+          gateBeam(g, -122, 0, 92, 58, c, false, "#2fb4ff");
+          gateBeam(g, 30, 0, 92, 58, c, true, "#2fb4ff");
+        });
+      }
+      poly(g, "#ff3d81", 0, -50, 13, -30, 5, -30, 5, 48, -5, 48, -5, -30, -13, -30);
+      break;
+    case "perfects":
+      star(g, 0, 0, 40);
+      break;
+    case "smashes":
+      powerIcon(g, "giant", skin);
       break;
   }
 }

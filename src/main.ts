@@ -11,9 +11,24 @@ import {
   type BadgeDef,
   type BadgeGroup,
   type RunTrack,
+  createRunTrack,
   evaluateBadges,
 } from "./game/badges";
 import { dailySeed, dayKey, randomSeed } from "./game/daily";
+import {
+  HEARTS,
+  LEVELS,
+  LEVELS_PER_WORLD,
+  type Level,
+  OPEN_WORLDS,
+  type Scene,
+  currentLevel,
+  levelOpen,
+  recordStars,
+  sceneFor,
+  starsOf,
+  worldStars,
+} from "./game/levels";
 import type { Score } from "./game/scoring";
 import { SKINS, isUnlocked, skinById } from "./game/skins";
 import { type RopeMode, T, WORLD_W, applyRope } from "./game/tuning";
@@ -35,8 +50,9 @@ import { ads } from "./platform/ads";
 import { Audio } from "./platform/audio";
 import { Haptics } from "./platform/haptics";
 import { load, save } from "./platform/storage";
-import { tugi } from "./render/art";
-import { bandIndex } from "./render/bands";
+import { goalIcon, star, tugi } from "./render/art";
+import { BANDS, bandIndex } from "./render/bands";
+import { MAP_POINTS } from "./render/stage";
 
 const canvas = must<HTMLCanvasElement>("stage");
 const g = canvas.getContext("2d", { alpha: false });
@@ -50,6 +66,30 @@ const ovTitle = must<HTMLHeadingElement>("ov-title");
 const ovText = must<HTMLParagraphElement>("ov-text");
 const ovStats = must<HTMLElement>("ov-stats");
 const ovPrimary = must<HTMLButtonElement>("ov-primary");
+const ovEndless = must<HTMLButtonElement>("ov-endless");
+const viewMap = must<HTMLDivElement>("view-map");
+const mapTitle = must<HTMLHeadingElement>("map-title");
+const mapStars = must<HTMLParagraphElement>("map-stars");
+const mapNodes = must<HTMLDivElement>("map-nodes");
+const mapSoon = must<HTMLDivElement>("map-soon");
+const mapBack = must<HTMLButtonElement>("map-back");
+const mapPrev = must<HTMLButtonElement>("map-prev");
+const mapNext = must<HTMLButtonElement>("map-next");
+const viewLevel = must<HTMLDivElement>("view-level");
+const lvTitle = must<HTMLHeadingElement>("lv-title");
+const lvStars = must<HTMLCanvasElement>("lv-stars");
+const lvIcon = must<HTMLCanvasElement>("lv-icon");
+const lvGoal = must<HTMLParagraphElement>("lv-goal");
+const lvNote = must<HTMLParagraphElement>("lv-note");
+const lvPrimary = must<HTMLButtonElement>("lv-primary");
+const lvRetry = must<HTMLButtonElement>("lv-retry");
+const lvMap = must<HTMLButtonElement>("lv-map");
+const viewTalk = must<HTMLDivElement>("view-talk");
+const talkBox = must<HTMLDivElement>("talk-box");
+const talkName = must<HTMLParagraphElement>("talk-name");
+const talkText = must<HTMLParagraphElement>("talk-text");
+const talkSkip = must<HTMLButtonElement>("talk-skip");
+const talkNext = must<HTMLButtonElement>("talk-next");
 const ovDaily = must<HTMLButtonElement>("ov-daily");
 const ovBadges = must<HTMLButtonElement>("ov-badges");
 const ovStatsBtn = must<HTMLButtonElement>("ov-statsbtn");
@@ -111,7 +151,14 @@ const world: World = new World(
   input,
   audio,
   haptics,
-  { onDeath: showGameOver, onBadges: unlockBadges },
+  {
+    onDeath: (cause, score, run, isRecord) => {
+      if (world.level) finishLevel(world.level, 0);
+      else showGameOver(cause, score, run, isRecord);
+    },
+    onBadges: unlockBadges,
+    onWin: finishLevel,
+  },
   (): number => (world.mode === "daily" ? state.dailyBest : state.best),
   () => state.stats,
   () => unlocked,
@@ -170,11 +217,20 @@ function measureStage(): void {
   world.menuStage.bottom = (gap.bottom - top) * k;
 }
 
+/** Karakterler konuşma kutusunun hemen üstünde durur. */
+function measureTalk(): void {
+  const box = talkBox.getBoundingClientRect();
+  if (box.height === 0) return;
+  world.talkView.bottom =
+    (box.top - canvas.getBoundingClientRect().top - 14) * (WORLD_W / canvas.clientWidth);
+}
+
 const loop = createLoop(
   (dt) => world.step(dt),
   (alpha, now) => {
     syncSize();
     if (world.phase === "menu") measureStage();
+    else if (world.phase === "talk") measureTalk();
     if (scale > 0) world.render(g!, alpha, now, scale);
   },
 );
@@ -216,7 +272,7 @@ function showToast(message: string): void {
 
 // -------------------------------------------------------------------- ekranlar
 
-type View = "main" | "badges" | "stats" | "settings";
+type View = "map" | "level" | "talk" | "main" | "badges" | "stats" | "settings";
 
 /** view-main üzerindeki geçerli ekranı dile göre yeniden boyar (dil değişince). */
 let repaint: () => void = () => {};
@@ -225,6 +281,10 @@ function showView(v: View): void {
   viewMain.hidden = v !== "main";
   // Ana menü sahnenin üstünde açık durur; diğer her ekran karartılmış kart olur.
   overlay.classList.toggle("overlay--menu", v === "main" && world.phase === "menu");
+  overlay.classList.toggle("overlay--clear", v === "map" || v === "talk");
+  viewMap.hidden = v !== "map";
+  viewLevel.hidden = v !== "level";
+  viewTalk.hidden = v !== "talk";
   viewBadges.hidden = v !== "badges";
   viewStats.hidden = v !== "stats";
   viewSettings.hidden = v !== "settings";
@@ -335,7 +395,9 @@ function paintMenu(): void {
       statCell(t().badge, `${unlocked.size}/${BADGES.length}`);
   }
 
-  ovPrimary.textContent = t().play;
+  ovPrimary.textContent = t().story;
+  ovEndless.hidden = false;
+  ovEndless.textContent = t().endless;
   ovRevive.hidden = true;
   // İp seçimi yalnızca ana menüde: oyun sonu / duraklat ekranlarında yer kaplamasın.
   ropeRow.hidden = false;
@@ -374,11 +436,248 @@ function startRun(mode: Mode): void {
     mode,
     seed: mode === "daily" ? dailySeed(today) : randomSeed(),
   });
+  enterPlay();
+}
 
+/** Katmanı kapatıp oyunu öne alır. */
+function enterPlay(): void {
   overlay.hidden = true;
   pauseBtn.hidden = false;
   toggles(false);
   canvas.focus();
+}
+
+// --------------------------------------------------------------------- hikaye
+
+let shownWorld = 0;
+
+/** Haritayı açar. Dünya verilmezse sıradaki bölümün dünyası. */
+function openMap(world_ = LEVELS[currentLevel(state.story)]!.world): void {
+  world.enterScene("map");
+  clearToasts();
+  overlay.hidden = false;
+  pauseBtn.hidden = true;
+  shownWorld = world_;
+  showView("map");
+  repaint = paintMap;
+  paintMap();
+}
+
+function paintMap(): void {
+  const open = shownWorld < OPEN_WORLDS;
+  const got = worldStars(state.story, shownWorld);
+  const max = LEVELS_PER_WORLD * HEARTS;
+  const here = currentLevel(state.story);
+
+  world.mapView = {
+    world: shownWorld,
+    here: open ? here - shownWorld * LEVELS_PER_WORLD : null,
+    vivid: open ? 0.4 + (0.6 * got) / max : 0.35,
+  };
+
+  mapBack.textContent = t().menu;
+  mapTitle.textContent = bandName(shownWorld);
+  mapStars.textContent = open ? `★ ${got}/${max}` : t().soon;
+  mapPrev.hidden = shownWorld === 0;
+  mapNext.hidden = shownWorld === BANDS.length - 1;
+  mapPrev.setAttribute("aria-label", t().prevWorld);
+  mapNext.setAttribute("aria-label", t().nextWorld);
+  mapSoon.hidden = open;
+  mapSoon.textContent = t().soonText;
+  mapNodes.replaceChildren();
+  if (!open) return;
+
+  MAP_POINTS.forEach(([x, y], i) => {
+    const index = shownWorld * LEVELS_PER_WORLD + i;
+    const stars = starsOf(state.story, index);
+    const unlocked_ = levelOpen(state.story, index);
+    const node = document.createElement("button");
+    node.type = "button";
+    node.className = `node ${stars > 0 ? "is-done" : unlocked_ ? "is-here" : "is-locked"}`;
+    node.style.left = `${x * 100}%`;
+    node.style.top = `${y * 100}%`;
+    node.textContent = String(index + 1);
+    node.setAttribute(
+      "aria-label",
+      `${t().level(index + 1)}, ${unlocked_ ? t().starsLabel(stars) : t().levelLocked}`,
+    );
+    if (stars > 0) {
+      const c = document.createElement("canvas");
+      c.width = 192;
+      c.height = 72;
+      drawStars(c, stars);
+      node.append(c);
+    }
+    node.addEventListener("click", () => {
+      audio.unlock();
+      audio.click();
+      if (unlocked_) showLevel(LEVELS[index]!);
+      else {
+        clearToasts();
+        showToast(t().levelLocked);
+      }
+    });
+    mapNodes.append(node);
+  });
+}
+
+/** Üç yıldızı tuvale çizer; ortadaki hafif büyük ve yukarıdadır. */
+function drawStars(c: HTMLCanvasElement, n: number): void {
+  const ctx = c.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, c.width, c.height);
+  const u = c.height;
+  for (const i of [0, 2, 1]) {
+    const on = i < n;
+    star(
+      ctx, c.width / 2 + (i - 1) * u * 0.82, u * (i === 1 ? 0.46 : 0.58), u * (i === 1 ? 0.38 : 0.31),
+      on ? "#ffd02e" : "#4d2391", on ? "#e08a00" : "#34107a",
+    );
+  }
+}
+
+/** Bölüm kartı. `result` verilirse sonuç (0 = kaybetti), yoksa başlangıç kartı. */
+function showLevel(level: Level, result: number | null = null): void {
+  overlay.hidden = false;
+  showView("level");
+  const n = level.index + 1;
+  const done = world.progress;
+
+  repaint = () => {
+    const best = starsOf(state.story, level.index);
+    const next = LEVELS[level.index + 1];
+    const won = result !== null && result > 0;
+
+    lvTitle.textContent = won ? t().levelWon : result === 0 ? t().levelLost : t().level(n);
+    drawStars(lvStars, result ?? best);
+    lvStars.setAttribute("aria-label", t().starsLabel(result ?? best));
+    const ctx = lvIcon.getContext("2d");
+    if (ctx) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.translate(64, 64);
+      ctx.scale(1.12, 1.12);
+      goalIcon(ctx, level.goal, world.skin);
+    }
+    lvGoal.textContent = t().goalText[level.goal](level.count);
+    lvNote.textContent = won
+      ? t().winText[(result as 1 | 2 | 3) - 1]!
+      : result === 0
+        ? t().almost(Math.min(done, level.count), level.count)
+        : t().heartsHint;
+
+    lvPrimary.textContent = won ? (next ? t().next : t().go) : result === 0 ? t().retry : t().play;
+    lvPrimary.onclick = () => {
+      audio.unlock();
+      audio.click();
+      if (won) afterWin(level);
+      else void replay(level, result !== null);
+    };
+    lvRetry.hidden = !won;
+    lvRetry.textContent = t().retry;
+    lvRetry.onclick = () => {
+      audio.click();
+      void replay(level, true);
+    };
+    lvMap.textContent = t().map;
+    lvMap.onclick = () => {
+      audio.click();
+      openMap(level.world);
+    };
+  };
+  repaint();
+  lvPrimary.focus({ preventScroll: true });
+}
+
+/** Kazanınca: varsa kapanış sahnesi, sonra sıradaki bölümün kartı ya da harita. */
+function afterWin(level: Level): void {
+  const go = (): void => {
+    const next = LEVELS[level.index + 1];
+    openMap(next?.world ?? level.world);
+    if (next) showLevel(next);
+  };
+  const scene = sceneFor(state.story, "after", level.index);
+  if (scene) showTalk(scene, go);
+  else go();
+}
+
+async function replay(level: Level, afterRun: boolean): Promise<void> {
+  if (afterRun) await maybeShowInterstitial();
+  const scene = sceneFor(state.story, "before", level.index);
+  if (scene) showTalk(scene, () => startLevel(level));
+  else startLevel(level);
+}
+
+function startLevel(level: Level): void {
+  audio.unlock();
+  audio.resume();
+  clearToasts();
+  runCommitted = false;
+  world.start({ mode: "story", seed: level.seed, level });
+  enterPlay();
+}
+
+/** Bölüm bitti. Yıldız hemen kaydedilir; kart kısa kutlamadan sonra gelir. */
+function finishLevel(level: Level, stars: number): void {
+  pauseBtn.hidden = true;
+  if (stars > 0) recordStars(state.story, level.index, stars);
+  commitRun(); // kaydı da yazar
+  window.setTimeout(() => showLevel(level, stars), stars > 0 ? T.WIN_TIME * 1000 : 800);
+}
+
+/** Konuşma sahnesi. Bitince ya da geçilince `then` çalışır ve bir daha gösterilmez. */
+function showTalk(scene: Scene, then: () => void): void {
+  world.enterScene("talk");
+  overlay.hidden = false;
+  pauseBtn.hidden = true;
+  let line = 0;
+
+  const finish = (): void => {
+    if (!state.story.seen.includes(scene.id)) state.story.seen.push(scene.id);
+    save(state);
+    then();
+  };
+  repaint = () => {
+    const who = scene.speakers[line]!;
+    world.talkView.speaker = who;
+    world.talkView.happy = scene.happy === true;
+    talkBox.dataset.who = who;
+    talkName.textContent = t().speakers[who];
+    talkText.textContent = t().scenes[scene.id][line] ?? "";
+    talkSkip.textContent = t().skip;
+    talkNext.textContent = t().go;
+  };
+  talkNext.onclick = () => {
+    audio.unlock();
+    audio.click();
+    line++;
+    if (line < scene.speakers.length) repaint();
+    else finish();
+  };
+  talkSkip.onclick = () => {
+    audio.click();
+    finish();
+  };
+  showView("talk");
+  repaint();
+  talkNext.focus({ preventScroll: true });
+}
+
+ovEndless.addEventListener("click", () => {
+  audio.unlock();
+  audio.click();
+  startRun("endless");
+});
+mapBack.addEventListener("click", () => {
+  audio.click();
+  showMenu();
+});
+for (const [btn, step] of [[mapPrev, -1], [mapNext, 1]] as const) {
+  btn.addEventListener("click", () => {
+    audio.click();
+    shownWorld += step;
+    paintMap();
+  });
 }
 
 /**
@@ -399,19 +698,23 @@ function commitRun(): void {
   state.stats.totalPerfects += run.perfects;
   state.stats.totalDrops += world.drops;
   state.stats.longestCombo = Math.max(state.stats.longestCombo, run.bestCombo);
-  state.stats.bestBand = Math.max(state.stats.bestBand, bandIndex(run.passed));
+  // Hikaye bölümleri kendi yıldızını yazar; rekor ve gökyüzü sonsuz moda aittir.
+  const story = world.level !== null;
+  if (!story) state.stats.bestBand = Math.max(state.stats.bestBand, bandIndex(run.passed));
 
-  if (daily) {
+  if (story) {
+    /* rekor yok */
+  } else if (daily) {
     state.dailyBest = Math.max(state.dailyBest, score.points);
   } else {
     state.best = Math.max(state.best, score.points);
   }
-  state.bestCombo = Math.max(state.bestCombo, score.bestCombo);
+  if (!story) state.bestCombo = Math.max(state.bestCombo, score.bestCombo);
   if (!state.onboarded) state.onboarded = true;
   save(state);
 
   // Kümülatif rozetler (100 oyun, 1000 bariyer) ancak sayaçlar artınca tetiklenir.
-  const fresh = evaluateBadges(run, state.stats, unlocked);
+  const fresh = evaluateBadges(story ? createRunTrack() : run, state.stats, unlocked);
   if (fresh.length > 0) unlockBadges(fresh);
 
   gamesSinceInterstitial++;
@@ -463,6 +766,7 @@ function showGameOver(cause: DeathCause, score: Score, _run: RunTrack, isRecord:
 
     ovPrimary.textContent = t().retry;
     ropeRow.hidden = true;
+    ovEndless.hidden = true;
     ovDaily.hidden = true;
     ovBadges.hidden = true;
     ovStatsBtn.hidden = true;
@@ -492,11 +796,12 @@ function paintPause(): void {
   ovPrimary.textContent = t().resume;
   ovRevive.hidden = true;
   ropeRow.hidden = true;
+  ovEndless.hidden = true;
   ovDaily.hidden = true;
   ovBadges.hidden = true;
   ovStatsBtn.hidden = true;
   ovSecondary.hidden = false;
-  ovSecondary.textContent = t().menu;
+  ovSecondary.textContent = world.level ? t().map : t().menu;
   toggles(true);
 }
 
@@ -581,6 +886,7 @@ function renderStats(): void {
   const rate = s.totalBarriers > 0 ? Math.round((s.totalPerfects / s.totalBarriers) * 100) : 0;
 
   const rows: Array<[string, number | string]> = [
+    [t().storyStars, `${LEVELS.reduce((n, l) => n + starsOf(state.story, l.index), 0)}/${LEVELS.length * HEARTS}`],
     [t().totalGames, s.games],
     [t().totalBarriers, s.totalBarriers],
     [t().totalDrops, s.totalDrops],
@@ -607,6 +913,11 @@ ovPrimary.addEventListener("click", () => {
     world.resume();
     loop.resync();
     canvas.focus();
+    return;
+  }
+
+  if (world.phase === "menu") {
+    openMap();
     return;
   }
 
@@ -675,7 +986,9 @@ ovSecondary.addEventListener("click", () => {
   audio.click();
   // Oyun sonundan menüye dönerken koşuyu kesinleştir (tekrar seçilmediyse).
   if (world.phase === "dead") commitRun();
-  showMenu();
+  // Hikayede duraklatınca haritaya dönülür; yarım kalan bölüm sayılmaz.
+  if (world.phase === "paused" && world.level) openMap(world.level.world);
+  else showMenu();
 });
 
 pauseBtn.addEventListener("click", () => {

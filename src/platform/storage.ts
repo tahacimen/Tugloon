@@ -1,5 +1,6 @@
 import { type Stats, createStats } from "../game/badges";
 import { DEFAULT_SKIN } from "../game/skins";
+import { type StoryProgress, createStory, readStory } from "../game/levels";
 import type { RopeMode } from "../game/tuning";
 import { type Lang, detectLang } from "../i18n";
 
@@ -29,6 +30,7 @@ export interface SaveData {
   lang: Lang;
   /** İp uzunluğu / kontrol hissi. */
   rope: RopeMode;
+  story: StoryProgress;
 }
 
 const KEY = "tugloon.save.v2";
@@ -49,6 +51,7 @@ function defaults(): SaveData {
     dailyBest: 0,
     lang: detectLang(),
     rope: "medium",
+    story: createStory(),
   };
 }
 
@@ -81,6 +84,7 @@ export function load(): SaveData {
     dailyBest: num(p.dailyBest, 0),
     lang: p.lang === "tr" || p.lang === "en" ? p.lang : detectLang(),
     rope: p.rope === "short" || p.rope === "long" ? p.rope : "medium",
+    story: readStory(p.story),
   };
 }
 

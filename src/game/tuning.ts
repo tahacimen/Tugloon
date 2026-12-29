@@ -107,6 +107,12 @@ export const T = {
   /** Cihaz piksel oranı tavanı. 3× ekranlarda gereksiz piksel doldurulmaz. */
   DPR_MAX: 2,
 
+  // --------------------------------------------------------------- hikaye
+  /** Can kaybından sonra dokunulmazlık (s). */
+  HURT_INVULN: 1.6,
+  /** Bölüm kazanılınca Tugi'nin yükselişi (s) — sonuç kartı bundan sonra gelir. */
+  WIN_TIME: 1.5,
+
   // -------------------------------------------------------- damlalar ve güçler
   /** Balonun ÇİZİLEN yarıçapı (DB). Çarpışma HIT_R'dir; fark affedicilik payıdır. */
   VISUAL_R: 58,
@@ -240,3 +246,20 @@ export function comboMultiplier(combo: number): number {
   }
   return 1;
 }
+
+/** Bir koşunun temposu. Sonsuz mod ve her hikaye bölümü kendi temposunu verir. */
+export interface Pace {
+  speed(passed: number): number;
+  gap(passed: number): number;
+  /** Boşluğun salınım genliği (DB). */
+  amp(passed: number): number;
+  /** Ardışık iki boşluk arası en çok yatay mesafe (DB). */
+  swing: number;
+}
+
+export const ENDLESS: Pace = {
+  speed: scrollSpeed,
+  gap: gapWidth,
+  amp: moveAmp,
+  swing: Infinity,
+};

@@ -48,7 +48,10 @@
           <div class="actions">
             <button id="ov-revive" class="btn btn--revive" type="button" hidden>Reklam izle, devam et</button>
             <button id="ov-primary" class="btn btn--primary" type="button">Oyna</button>
-            <button id="ov-daily" class="btn" type="button">Günün Koşusu</button>
+            <div class="row">
+              <button id="ov-endless" class="btn btn--half" type="button">Sonsuz</button>
+              <button id="ov-daily" class="btn btn--half" type="button">Günün Koşusu</button>
+            </div>
             <div class="row">
               <button id="ov-badges" class="btn btn--half" type="button">Rozetler</button>
               <button id="ov-statsbtn" class="btn btn--half" type="button">İstatistik</button>
@@ -59,6 +62,51 @@
             <button id="t-sound" class="toggle" type="button" aria-pressed="true">Ses</button>
             <button id="t-haptic" class="toggle" type="button" aria-pressed="true">Titreşim</button>
             <button id="t-settings" class="toggle toggle--settings" type="button" aria-label="Ayarlar">⚙</button>
+          </div>
+        </div>
+
+        <!-- hikaye haritası: yol ve ada canvas'ta, düğmeler burada -->
+        <div id="view-map" class="map" hidden>
+          <div class="map__head">
+            <button id="map-back" class="btn map__back" type="button">Menü</button>
+            <h2 id="map-title" class="map__title"></h2>
+            <p id="map-stars" class="map__stars"></p>
+          </div>
+          <button id="map-prev" class="icon-btn map__nav map__nav--prev" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5" /></svg>
+          </button>
+          <button id="map-next" class="icon-btn map__nav map__nav--next" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 16 12l-7.5 7.5" /></svg>
+          </button>
+          <div id="map-nodes"></div>
+          <div id="map-soon" class="map__soon" hidden></div>
+        </div>
+
+        <!-- bölüm kartı: hem başlamadan önce hem sonuçta -->
+        <div id="view-level" class="panel" hidden>
+          <h1 id="lv-title"></h1>
+          <canvas id="lv-stars" class="lv-stars" width="560" height="200" role="img"></canvas>
+          <div class="lv-goal">
+            <canvas id="lv-icon" width="128" height="128" aria-hidden="true"></canvas>
+            <p id="lv-goal"></p>
+          </div>
+          <p id="lv-note"></p>
+          <div class="actions">
+            <button id="lv-primary" class="btn btn--primary" type="button"></button>
+            <button id="lv-retry" class="btn" type="button"></button>
+            <button id="lv-map" class="btn btn--ghost" type="button"></button>
+          </div>
+        </div>
+
+        <!-- konuşma: karakterler canvas'ta, metin burada -->
+        <div id="view-talk" class="talk" hidden>
+          <div id="talk-box" class="talk__box" aria-live="polite">
+            <p id="talk-name" class="talk__name"></p>
+            <p id="talk-text" class="talk__text"></p>
+          </div>
+          <div class="talk__row">
+            <button id="talk-skip" class="toggle" type="button" aria-pressed="true"></button>
+            <button id="talk-next" class="btn btn--primary" type="button"></button>
           </div>
         </div>
 

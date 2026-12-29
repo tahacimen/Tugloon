@@ -1,5 +1,5 @@
 import type { Rng } from "../core/rng";
-import { T, WORLD_W, gapWidth, moveAmp, reachFactor, scrollSpeed } from "./tuning";
+import { ENDLESS, type Pace, T, WORLD_W, reachFactor } from "./tuning";
 
 /** Yatay bulut şeridi. Gap dışındaki her yer katıdır. */
 export interface Barrier {
@@ -38,6 +38,8 @@ export interface Barrier {
 export class BarrierField {
   /** Aktif bariyerler, en alttakinden en üsttekine sıralı. */
   readonly list: Barrier[] = [];
+  /** reset() öncesinde atanır. */
+  pace: Pace = ENDLESS;
 
   private pool: Barrier[] = [];
   private lastDir = 0;
@@ -56,7 +58,7 @@ export class BarrierField {
     this.dirRun = 0;
 
     // İlk bariyer, GRACE süresi kadar yukarıdan girsin (GDD §5.5).
-    const firstY = -scrollSpeed(0) * T.GRACE;
+    const firstY = -this.pace.speed(0) * T.GRACE;
     const visible = Math.ceil(worldH / T.SPACING) + 2;
     for (let i = 0; i < visible; i++) {
       this.spawn(firstY - i * T.SPACING, 0);
@@ -68,7 +70,7 @@ export class BarrierField {
    * @returns Bu adımda balon hizasını geçen bariyer (varsa) — skorlama için.
    */
   advance(dt: number, passed: number, balloonY: number, worldH: number): Barrier | null {
-    const speed = scrollSpeed(passed);
+    const speed = this.pace.speed(passed);
     let crossed: Barrier | null = null;
 
     for (let i = this.list.length - 1; i >= 0; i--) {
@@ -119,18 +121,21 @@ export class BarrierField {
    * Kısıt olmadan üretilen diziler fiziksel olarak geçilemez olabilir.
    */
   private spawn(y: number, passed: number): void {
-    const gw = gapWidth(passed);
+    const gw = this.pace.gap(passed);
     const lo = gw / 2 + T.EDGE_MARGIN;
     const hi = WORLD_W - gw / 2 - T.EDGE_MARGIN;
 
     // Kısıt, salınan anlık merkeze değil sabit temele göre kurulur.
     const prev = this.list.length > 0 ? this.list[this.list.length - 1]!.baseCenter : WORLD_W / 2;
 
-    const timeToNext = T.SPACING / scrollSpeed(passed);
-    const amp = moveAmp(passed);
+    const timeToNext = T.SPACING / this.pace.speed(passed);
+    const amp = this.pace.amp(passed);
     // Salınım için pay bırak: temeller daha yakın olsun ki kayan boşluklar da
     // ulaşılabilir kalsın (çözülebilirlik korunur).
-    const maxDelta = Math.max(60, reachFactor() * timeToNext * T.V_MAX - amp);
+    const maxDelta = Math.min(
+      this.pace.swing,
+      Math.max(60, reachFactor() * timeToNext * T.V_MAX - amp),
+    );
 
     let center = this.rng.range(
       Math.max(lo, prev - maxDelta),

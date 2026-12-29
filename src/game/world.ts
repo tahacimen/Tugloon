@@ -7,7 +7,7 @@ import { drawBalloon, drawBarrier, drawItem, drawPowerAura, drawRope } from "../
 import { type HudState, type Shout, drawHud, drawShouts } from "../render/hud";
 import { Parallax } from "../render/parallax";
 import { Particles } from "../render/particles";
-import { drawMenuStage } from "../render/stage";
+import { type MapView, type TalkView, drawMap, drawMenuStage, drawTalk } from "../render/stage";
 import type { Audio } from "../platform/audio";
 import type { Haptics } from "../platform/haptics";
 import {
@@ -32,24 +32,29 @@ import {
 } from "./badges";
 import { type Barrier, BarrierField } from "./barriers";
 import { type Item, ItemField, type PowerKind } from "./items";
+import { HEARTS, type Level } from "./levels";
 import { balloonHitsBarrier } from "./collision";
 import { type Score, createScore, registerPass, registerSmash, resetScore } from "./scoring";
 import { DEFAULT_SKIN, type Skin } from "./skins";
-import { T, WORLD_W, comboMultiplier, scrollSpeed } from "./tuning";
+import { ENDLESS, T, WORLD_W, comboMultiplier } from "./tuning";
 
-export type Phase = "menu" | "play" | "paused" | "dead";
+export type Phase = "menu" | "map" | "talk" | "play" | "paused" | "dead" | "won";
 export type DeathCause = "barrier" | "wall";
-export type Mode = "endless" | "daily";
+export type Mode = "endless" | "daily" | "story";
 
 export interface WorldEvents {
   onDeath(cause: DeathCause, score: Score, run: RunTrack, isRecord: boolean): void;
   /** Koşu sırasında rozet açıldı — akışı bölmeden şerit göster. */
   onBadges(badges: BadgeDef[]): void;
+  /** Hikaye bölümü bitti; yıldız = kalan can. */
+  onWin?(level: Level, stars: number): void;
 }
 
 export interface StartOptions {
   mode: Mode;
   seed: number;
+  /** Yalnızca `mode: "story"` için. */
+  level?: Level;
 }
 
 /**
@@ -70,6 +75,15 @@ export class World {
   menuStage = { top: 300, bottom: 900 };
   /** Bu koşuda toplanan damla. */
   drops = 0;
+  /** Oynanan hikaye bölümü; diğer modlarda null. */
+  level: Level | null = null;
+  /** Hikayede kalan can. */
+  hearts = HEARTS;
+  /** Güçle kırılan kapı sayısı. */
+  smashes = 0;
+  /** Harita ve konuşma sahnelerinin çizim bilgisi — arayüz doldurur. */
+  mapView: MapView = { world: 0, here: null, vivid: 1 };
+  talkView: TalkView = { speaker: "mina", happy: false, bottom: 1400 };
 
   private balloon: Balloon = createBalloon();
   private rng = createRng();
@@ -103,6 +117,8 @@ export class World {
   private vividTarget = 1;
   private vivid = 1;
   private shouts: Shout[] = [];
+  /** Bölüm kazanılalı geçen süre (s). */
+  private wonFor = 0;
 
 
   /** Parmak kaldırılmadan geçilen ardışık bariyer sayısı (Tek Nefes). */
@@ -164,11 +180,24 @@ export class World {
     this.items.clear();
   }
 
+  /** Oynanmayan sahneler: harita ve konuşma. */
+  enterScene(phase: "map" | "talk"): void {
+    if (this.phase !== "map" && this.phase !== "talk") this.enterMenu();
+    this.phase = phase;
+  }
+
   start(opts: StartOptions): void {
     this.mode = opts.mode;
+    this.level = opts.mode === "story" ? (opts.level ?? null) : null;
+    this.field.pace = this.level?.pace ?? ENDLESS;
     this.rng.reseed(opts.seed);
     this.resetRun();
-    this.items.reset(opts.seed);
+    if (this.level) {
+      this.items.reset(opts.seed, this.level.powers);
+      this.bandMix = this.bandTarget = this.level.world;
+    } else {
+      this.items.reset(opts.seed);
+    }
     // Öğretici yok: ilk oyundan itibaren tam hız + ölümcül (kullanıcı kararı).
     this.phase = "play";
   }
@@ -183,6 +212,9 @@ export class World {
     this.clearPowers();
     this.shouts.length = 0;
     this.drops = 0;
+    this.smashes = 0;
+    this.hearts = HEARTS;
+    this.wonFor = 0;
     this.vivid = this.vividTarget = T.VIVID_MIN;
     this.bandMix = 0;
     this.bandTarget = 0;
@@ -211,6 +243,7 @@ export class World {
   get canRevive(): boolean {
     return (
       this.phase === "dead" &&
+      !this.level &&
       !this.revivedThisRun &&
       this.score.passed >= T.REVIVE_MIN_PASS
     );
@@ -277,9 +310,19 @@ export class World {
       return;
     }
 
+    if (this.phase === "won") {
+      this.wonFor += dt;
+      this.balloon.prevX = this.balloon.x;
+      this.vivid += (1 - this.vivid) * Math.min(1, dt * 3);
+      this.size += (1.6 - this.size) * Math.min(1, dt * 4);
+      this.parallax.step(dt, T.SPEED_START, this.worldH, this.bandTarget);
+      return;
+    }
+
     stepBalloon(this.balloon, this.input.handleX, this.input.held, dt);
 
-    if (this.phase === "menu") {
+    if (this.phase !== "play") {
+      // menü, harita, konuşma
       confine(this.balloon);
       this.parallax.step(dt, T.SPEED_START * 0.35, this.worldH, 0);
       this.emitTrail(dt);
@@ -292,7 +335,7 @@ export class World {
     const factor =
       this.rocketGates > 0 ? T.ROCKET_FACTOR : this.slowLeft > 0 ? T.SLOW_FACTOR : 1;
     const worldDt = dt * factor;
-    const speed = scrollSpeed(this.score.passed);
+    const speed = this.field.pace.speed(this.score.passed);
     this.audio.setWind(
       (speed - T.SPEED_START) / (T.SPEED_MAX - T.SPEED_START),
     );
@@ -304,8 +347,8 @@ export class World {
       confine(this.balloon);
       if (!immune && !this.smashing) {
         if (!this.spendShield()) {
-          this.die("wall");
-          return;
+          this.hit("wall");
+          if (this.phase !== "play") return;
         }
       }
       this.shake = Math.max(this.shake, 0.35);
@@ -335,12 +378,13 @@ export class World {
         }
       } else if (balloonHitsBarrier(this.balloon.x, this.balloonY, b)) {
         if (immune) continue;
-        if (this.spendShield()) {
-          b.broken = true;
-          break;
+        if (!this.spendShield()) {
+          this.hit("barrier");
+          if (this.phase !== "play") return;
         }
-        this.die("barrier");
-        return;
+        // Kalkan ya da can harcandı: aynı kapıya ikinci kez çarpılmasın.
+        b.broken = true;
+        break;
       }
     }
 
@@ -374,6 +418,15 @@ export class World {
       if (!immune) this.checkBadges();
     }
 
+    if (this.level) {
+      const done = this.progress / this.level.count;
+      this.vividTarget = T.VIVID_MIN + (1 - T.VIVID_MIN) * Math.min(1, done);
+      if (done >= 1) {
+        this.win(this.level);
+        return;
+      }
+    }
+
     // Bant geçişi: üstel yaklaşma, ~3 s'de %95.
     this.bandMix += (this.bandTarget - this.bandMix) * Math.min(1, dt * T.BAND_LERP);
     this.vivid += (this.vividTarget - this.vivid) * Math.min(1, dt * 2.5);
@@ -383,6 +436,7 @@ export class World {
 
   /** Yeni dünyaya girildi mi? Girildiyse renkler solar ve adı duyurulur. */
   private enterBand(): void {
+    if (this.level) return; // bölüm tek dünyada geçer
     const next = bandIndex(this.score.passed);
     if (next === this.bandTarget) return;
     this.bandTarget = next;
@@ -401,7 +455,7 @@ export class World {
     this.sizeV += 1.1;
     this.audio.drop(this.drops);
 
-    if (this.vividTarget < 1) {
+    if (!this.level && this.vividTarget < 1) {
       this.vividTarget += (1 - T.VIVID_MIN) / T.VIVID_DROPS;
       if (this.vividTarget > 0.999) {
         this.vividTarget = 1;
@@ -439,8 +493,52 @@ export class World {
     this.size = Math.max(0.7, this.size + this.sizeV * dt);
   }
 
+  /** Bölüm hedefinde gelinen nokta. */
+  get progress(): number {
+    switch (this.level?.goal) {
+      case "drops": return this.drops;
+      case "gates": return this.score.passed;
+      case "perfects": return this.run.perfects;
+      case "smashes": return this.smashes;
+      default: return 0;
+    }
+  }
+
+  private win(level: Level): void {
+    this.phase = "won";
+    this.shouts.length = 0;
+    this.shout(t().colorsBack, "#ffe04d");
+    this.shake = 0.5;
+    for (let i = 0; i < 6; i++) {
+      this.particles.pop(120 + i * 168, this.worldH * (0.25 + (i % 3) * 0.12), rainbow(i), 16);
+    }
+    this.audio.win();
+    this.haptics.fire("heavy");
+    this.input.release();
+    this.events.onWin?.(level, this.hearts);
+  }
+
+  /** Korumasız çarpma: hikayede bir can götürür, diğer modlarda koşuyu bitirir. */
+  private hit(cause: DeathCause): void {
+    if (!this.level || this.hearts <= 1) {
+      this.hearts = 0;
+      this.die(cause);
+      return;
+    }
+    this.hearts--;
+    this.score.combo = 0;
+    this.invuln = T.HURT_INVULN;
+    this.shake = 0.9;
+    this.sizeV -= 4;
+    if (cause === "wall") this.balloon.vx = this.balloon.x < WORLD_W / 2 ? 700 : -700;
+    this.particles.pop(this.balloon.x, this.balloonY, "#ff3d5e", 20);
+    this.audio.hurt();
+    this.haptics.fire("heavy");
+  }
+
   private smash(b: Barrier): void {
     b.broken = true;
+    this.smashes++;
     const [, color] = GATE_COLORS[this.gateColor(b.serial)]!;
     this.particles.smash(
       this.balloon.x, b.y + T.THICKNESS / 2, b.gapCenter - b.gapWidth / 2, b.gapCenter + b.gapWidth / 2, color,
@@ -524,6 +622,8 @@ export class World {
   }
 
   private checkBadges(): void {
+    // Hikayede üç can var; koşu rozetleri tek canlı modlarda kazanılır.
+    if (this.level) return;
     const fresh = evaluateBadges(this.run, this.getStats(), this.getUnlocked());
     if (fresh.length > 0) this.events.onBadges(fresh);
   }
@@ -566,7 +666,8 @@ export class World {
    *   DPR bu değerin içinde gelmelidir — ayrıca uygulanmaz.
    */
   render(g: CanvasRenderingContext2D, alpha: number, nowMs: number, scale: number): void {
-    const band = mixBands(this.bandMix);
+    const onMap = this.phase === "map";
+    const band = mixBands(onMap ? this.mapView.world : this.bandMix);
     const h = this.worldH;
 
     // Sarsıntı: düzgün salınım + hafif dönme. Kare hızından bağımsız olsun diye
@@ -582,7 +683,7 @@ export class World {
     g.scale(z, z);
     g.translate(-WORLD_W / 2, -h / 2);
 
-    this.parallax.draw(g, band, this.vivid, h, nowMs);
+    this.parallax.draw(g, band, onMap ? this.mapView.vivid : this.vivid, h, nowMs, onMap);
 
     if (this.phase === "menu") {
       this.particles.draw(g);
@@ -591,16 +692,30 @@ export class World {
       return;
     }
 
-    for (const b of this.field.list) {
-      if (!b.broken) drawBarrier(g, b, this.gateColor(b.serial), rainbow(b.serial * 2 + 4));
+    if (this.phase === "map" || this.phase === "talk") {
+      if (this.phase === "map") drawMap(g, h, this.mapView, this.skin, nowMs);
+      else drawTalk(g, h, this.talkView, this.skin, nowMs);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      return;
     }
-    for (const it of this.items.list) drawItem(g, it, this.skin, nowMs);
+
+    for (const b of this.field.list) {
+      if (this.phase !== "won" && !b.broken) drawBarrier(g, b, this.gateColor(b.serial), rainbow(b.serial * 2 + 4));
+    }
+    if (this.phase !== "won") for (const it of this.items.list) drawItem(g, it, this.skin, nowMs);
 
     if (this.phase !== "dead") {
       const bx = balloonRenderX(this.balloon, alpha);
       const r = T.VISUAL_R * this.size;
-      drawRope(g, bx, this.balloonY, r, this.input.handleX, this.balloon.vx, this.input.held, this.vivid);
-      drawPowerAura(g, bx, this.balloonY, r, nowMs, {
+      // Kazanınca önce hafif çöker, sonra yukarı uçar.
+      const w = this.wonFor;
+      const by = this.balloonY + (w > 0 ? 160 * w - 1050 * w * w : 0);
+      const handle = this.phase === "won" ? bx : this.input.handleX;
+      const mood =
+        this.phase === "won" || this.smashing ? "happy"
+        : this.level && this.invuln > T.HURT_INVULN - 0.8 ? "ouch" : "smile";
+      drawRope(g, bx, by, r, handle, this.balloon.vx, this.input.held, this.vivid);
+      drawPowerAura(g, bx, by, r, nowMs, {
         combo: this.score.combo >= 3,
         shield: this.shield,
         magnet: this.magnetLeft > 0,
@@ -608,7 +723,7 @@ export class World {
       });
       // Dokunulmazlıkta balon yanıp söner — oyuncu korunduğunu görsün.
       if (this.invuln > 0) g.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(nowMs / 90));
-      drawBalloon(g, bx, this.balloonY, r, this.skin, this.balloon.vx, this.smashing);
+      drawBalloon(g, bx, by, r, this.skin, this.balloon.vx, mood);
       g.globalAlpha = 1;
     }
 
@@ -642,7 +757,10 @@ export class World {
       top: this.safeTop,
       points: this.score.points,
       multiplier: comboMultiplier(this.score.combo),
-      label: this.mode === "daily" ? t().dailyRun : sky,
+      label: this.level ? t().level(this.level.index + 1) : this.mode === "daily" ? t().dailyRun : sky,
+      story: this.level
+        ? { hearts: this.hearts, done: this.progress, count: this.level.count, goal: this.level.goal }
+        : null,
       vivid: (this.vivid - T.VIVID_MIN) / (1 - T.VIVID_MIN),
       powers,
       skin: this.skin,

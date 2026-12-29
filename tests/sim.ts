@@ -31,6 +31,19 @@ import {
 } from "../src/i18n";
 import { BANDS } from "../src/render/bands";
 import { BarrierField } from "../src/game/barriers";
+import {
+  HEARTS,
+  LEVELS,
+  LEVELS_PER_WORLD,
+  type Level,
+  SCENES,
+  createStory,
+  currentLevel,
+  levelOpen,
+  readStory,
+  recordStars,
+  sceneFor,
+} from "../src/game/levels";
 import { type Item, ItemField, POWERS } from "../src/game/items";
 import { balloonHitsBarrier } from "../src/game/collision";
 import { createScore, registerPass, resetScore } from "../src/game/scoring";
@@ -515,7 +528,7 @@ section("10. World izleme alanları (gerçek oyun döngüsü)");
   const stubAudio = {
     unlock: noop, resume: noop, suspend: noop, setEnabled: noop, setWind: noop,
     pass: noop, perfect: noop, comboLost: noop, die: noop, record: noop, click: noop,
-    drop: noop, power: noop, smash: noop, shieldBreak: noop,
+    drop: noop, power: noop, smash: noop, shieldBreak: noop, hurt: noop, win: noop,
     enabled: false,
   } as unknown as ConstructorParameters<typeof World>[1];
   const stubHaptics = {
@@ -966,6 +979,139 @@ section("13. Damlalar ve güçler");
     };
     check("bulutlar kapı dizisini bozmuyor", gaps(1920) === gaps(1930));
   }
+}
+
+// ------------------------------------------------------------------ 14. hikaye
+
+section("14. Hikaye bölümleri");
+{
+  const noop = (): void => {};
+  const stub = new Proxy({}, { get: () => noop }) as never;
+
+  interface Result { stars: number; time: number; progress: number; badges: number }
+
+  /** slip: parmak kayması (DB, ±). Hata tohumlu, tekrarlanabilir. */
+  const play = (level: Level, slip: number, seed = 1, maxSec = 180): Result => {
+    const p = { handleX: WORLD_W / 2, held: true };
+    const input = {
+      get handleX() { return p.handleX; },
+      get held() { return p.held; },
+      consumeTap: () => false, release: noop, dispose: noop,
+    } as never;
+    const out: Result = { stars: 0, time: 0, progress: 0, badges: 0 };
+    const w = new World(
+      input, stub, stub,
+      { onDeath: noop, onBadges: () => out.badges++, onWin: (_l, s) => { out.stars = s; } },
+      () => 0, () => createStats(), () => new Set<string>(),
+    );
+    w.resize(WORLD_H);
+    w.start({ mode: "story", seed: level.seed, level });
+    const rng = createRng(seed);
+    let target: unknown = null;
+    let miss = 0;
+    let i = 0;
+    for (; i < 120 * maxSec && w.phase === "play"; i++) {
+      const n = w.nextBarrier;
+      if (n && n !== target) {
+        target = n;
+        miss = rng.range(-slip, slip);
+      }
+      p.handleX = (n?.gapCenter ?? WORLD_W / 2) + miss;
+      w.step(T.FIXED_DT);
+    }
+    out.time = i * T.FIXED_DT;
+    out.progress = w.progress;
+    return out;
+  };
+
+  check("ilk dünyada 12 bölüm", LEVELS.filter((l) => l.world === 0).length === LEVELS_PER_WORLD);
+  check("bölüm sıraları kesintisiz", LEVELS.every((l, i) => l.index === i));
+
+  const keepRope = { rope: T.ROPE_LEN, k: T.K_TAUT, c: T.C_TAUT };
+  for (const rope of ["short", "medium", "long"] as const) {
+    applyRope(rope);
+    const bad = LEVELS.filter((l) => play(l, 0).stars !== HEARTS).map((l) => l.index + 1);
+    check(`her bölüm üç yıldızla bitirilebilir (ip: ${rope})`, bad.length === 0, bad.join(", "));
+  }
+
+  // Dikkatsiz oyuncu da ilerleyebilmeli. ±150 DB = 390 pt ekranda ±54 pt, yani her
+  // kapıda parmak eni kadar şaşan biri. 8 denemede en az iki kez bitirir.
+  applyRope("medium");
+  const rates = LEVELS.map((l) => {
+    let wins = 0;
+    for (let s = 1; s <= 8; s++) if (play(l, 150, s).stars > 0) wins++;
+    return wins;
+  });
+  check("dikkatsiz oyuncu her bölümü geçebiliyor", rates.every((n) => n >= 2), rates.map((n) => `${n}/8`).join(" "));
+  check("ilk bölümler dikkatsize de kolay", rates[0]! === 8 && rates[1]! >= 7);
+
+  const times = LEVELS.map((l) => play(l, 30).time);
+  check(
+    "bölüm süreleri 10–75 s",
+    times.every((s) => s >= 10 && s <= 75),
+    times.map((s) => s.toFixed(0)).join(" "),
+  );
+
+  // Canlar: hep duvara süren oyuncu kaybeder; yıldız ve rozet almaz.
+  {
+    const p = { handleX: -600, held: true };
+    const input = {
+      get handleX() { return p.handleX; }, get held() { return p.held; },
+      consumeTap: () => false, release: noop, dispose: noop,
+    } as never;
+    let deaths = 0;
+    let wins = 0;
+    const w = new World(
+      input, stub, stub, { onDeath: () => deaths++, onBadges: noop, onWin: () => wins++ },
+      () => 0, () => createStats(), () => new Set<string>(),
+    );
+    w.resize(WORLD_H);
+    w.start({ mode: "story", seed: 1, level: LEVELS[6]! });
+    const seen = new Set<number>([w.hearts]);
+    for (let i = 0; i < 120 * 30 && w.phase === "play"; i++) {
+      w.step(T.FIXED_DT);
+      seen.add(w.hearts);
+    }
+    check("üç can sırayla gidiyor", [3, 2, 1, 0].every((h) => seen.has(h)) && deaths === 1 && wins === 0);
+    check("hikayede reklamla devam yok", !w.canRevive);
+
+    w.start({ mode: "endless", seed: 1 });
+    for (let i = 0; i < 120 * 30 && w.phase === "play"; i++) w.step(T.FIXED_DT);
+    check("sonsuz mod hâlâ tek canlı", deaths === 2 && w.level === null);
+  }
+  check("hikaye koşu rozeti vermez", LEVELS.every((l) => play(l, 0).badges === 0));
+
+  // İlerleme kaydı
+  const st = createStory();
+  check("başta yalnız 1. bölüm açık", levelOpen(st, 0) && !levelOpen(st, 1) && currentLevel(st) === 0);
+  recordStars(st, 0, 2);
+  recordStars(st, 0, 1);
+  check("kötü sonuç yıldız düşürmez, sıradaki açılır", st.stars[0] === 2 && levelOpen(st, 1) && !levelOpen(st, 2));
+  check("son bölümden sonrası açılmaz", !levelOpen(readStory({ stars: Array(12).fill(3) }), LEVELS.length));
+  const odd = readStory({ stars: [9, "x", -1, 2.7, null], seen: ["start", 4] });
+  check(
+    "bozuk kayıt güvenle okunuyor",
+    odd.stars.join() === "3,0,0,2,0" && odd.seen.join() === "start" && readStory(undefined).stars.length === 0,
+  );
+
+  // Sahneler
+  const keepLang = getLang();
+  let scenesOk = true;
+  for (const lang of ["tr", "en"] as Lang[]) {
+    setLang(lang);
+    for (const s of SCENES) if (t().scenes[s.id].length !== s.speakers.length) scenesOk = false;
+  }
+  setLang(keepLang);
+  check("her konuşma satırının konuşanı var (TR + EN)", scenesOk);
+  check(
+    "sahne bir kez oynar",
+    sceneFor(st, "before", 0)?.id === "start" &&
+      sceneFor(readStory({ seen: ["start"] }), "before", 0) === null,
+  );
+
+  T.ROPE_LEN = keepRope.rope;
+  T.K_TAUT = keepRope.k;
+  T.C_TAUT = keepRope.c;
 }
 
 console.log(

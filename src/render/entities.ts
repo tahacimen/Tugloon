@@ -57,10 +57,10 @@ function fade(hex: string, vivid: number): string {
 }
 
 export function drawBalloon(
-  g: G, x: number, y: number, r: number, skin: Skin, vx: number, happy: boolean,
+  g: G, x: number, y: number, r: number, skin: Skin, vx: number, mood: "smile" | "happy" | "ouch",
 ): void {
   const n = Math.max(-1, Math.min(1, vx / 700));
-  tugi(g, x, y, r, skin, { tilt: n * 0.32, look: n, mood: happy ? "happy" : "smile" });
+  tugi(g, x, y, r, skin, { tilt: n * 0.32, look: n, mood });
 }
 
 export interface Aura {

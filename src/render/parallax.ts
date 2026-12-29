@@ -84,7 +84,7 @@ export class Parallax {
     }
   }
 
-  draw(g: G, band: Band, vivid: number, h: number, nowMs: number): void {
+  draw(g: G, band: Band, vivid: number, h: number, nowMs: number, onlyClouds = false): void {
     const sp = (this.sprites ??= buildSprites());
     const night = band.stars;
 
@@ -101,9 +101,11 @@ export class Parallax {
     if (band.aurora > 0.02) drawAurora(g, band.aurora * vivid, h, nowMs);
 
     this.drawSun(g, night, vivid, h);
-    if (vivid > 0.6) drawRainbow(g, (vivid - 0.6) * 1.5, h);
+    if (vivid > 0.6 && !onlyClouds) drawRainbow(g, (vivid - 0.6) * 1.5, h);
 
     for (const f of this.floaters) {
+      // Haritada kendi adası çizilir; arka adalar yolu karıştırmasın.
+      if (onlyClouds && (f.kind >= 0 || f.w > 300)) continue;
       if (f.y > h || f.y < -560) continue;
       if (f.kind >= 0) {
         drawSprite(g, sp.islands[f.kind]!, f.x, f.y, f.w, vivid, 0.86);

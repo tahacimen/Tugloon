@@ -542,5 +542,12 @@ dokunulmazlık vardır. Güç yerleşimi tohuma bağlıdır: Günün Koşusu her
 **Aksiyon.** Kapı kırılınca sarsıntı, 0.09 s ağır çekim, parçalar ve güçlü titreşim.
 Sarsıntı Ayarlar'dan kapatılır; cihazda "hareketi azalt" açıksa kapalı başlar.
 
-**Sırada:** hikaye haritası (60 bölüm, üç can, yıldız), ada onarımı, kostümler,
-günlük sandık. Sayısal ayarların hepsi `tuning.ts` içindedir.
+**Hikaye modu.** Harita, bölüm kartı, konuşma sahneleri. Bölüm hedefe ulaşınca biter
+(damla, kapı, tam orta, kırma); süre sınırı yoktur. Üç can vardır ve kalan can =
+yıldız. Reklamla devam ve koşu rozetleri hikayede yoktur; rekorlar etkilenmez.
+Bölümler `levels.ts` içindedir. Test: her bölüm üç ip uzunluğunda üç yıldızla
+bitirilebilir, dikkatsiz oyuncu (±150 DB şaşan) 8 denemede en az 2 kez geçer.
+Şu an 1. dünya (12 bölüm) açık, diğer dördü haritada "yakında".
+
+**Sırada:** ada onarımı (yıldızların harcanacağı yer), dünya 2–5, kostümler, günlük
+sandık. Sayısal ayarların hepsi `tuning.ts` içindedir.
