@@ -10,7 +10,7 @@ import { type Pace, T } from "./tuning";
  *
  * Yeni bölüm eklerken `npm test`: her bölüm üç ip uzunluğunda da bitirilebilmeli.
  */
-export type GoalKind = "drops" | "gates" | "perfects" | "smashes";
+export type GoalKind = "drops" | "gates" | "perfects" | "smashes" | "lanterns";
 
 export interface PowerPlan {
   /** İlk güç kaçıncı kapıdan önce (0'dan başlar), sonra kaç kapıda bir. */
@@ -31,13 +31,15 @@ export interface Level {
   powers: PowerPlan | null;
   /** Yan rüzgârın kaydırması (DB); 0 = rüzgârsız. */
   wind: number;
+  /** Gece: fenersiz ışık yarıçapı (DB); 0 = gündüz. */
+  dark: number;
 }
 
 export const LEVELS_PER_WORLD = 12;
 export const HEARTS = 3;
 
-/** [hedef, sayı, hız, boşluk, en çok sapma, salınım, güçler, rüzgâr] */
-type Row = readonly [GoalKind, number, number, number, number, number, PowerPlan | null, number?];
+/** [hedef, sayı, hız, boşluk, en çok sapma, salınım, güçler, rüzgâr, gece ışığı] */
+type Row = readonly [GoalKind, number, number, number, number, number, PowerPlan | null, number?, number?];
 
 const plan = (first: number, every: number, ...kinds: PowerKind[]): PowerPlan => ({ first, every, kinds });
 
@@ -73,10 +75,26 @@ const BAZAAR: readonly Row[] = [
   ["gates", 30, 475, 348, 310, 35, plan(4, 7, "shield", "slow", "giant"), 160],
 ];
 
-const WORLDS: ReadonlyArray<readonly Row[]> = [GARDEN, BAZAAR];
+/** Fener Vadisi: karanlık. Fenerler ışığı büyütür; sonda rüzgâr da eklenir. */
+const VALLEY: readonly Row[] = [
+  ["lanterns", 4, 380, 378, 230, 0, plan(1, 3, "lantern"), 0, 540],
+  ["gates", 16, 395, 374, 260, 0, plan(2, 4, "lantern"), 0, 500],
+  ["drops", 30, 410, 370, 280, 0, plan(2, 4, "lantern", "lantern", "magnet"), 0, 480],
+  ["perfects", 8, 400, 372, 240, 0, plan(2, 4, "lantern"), 0, 480],
+  ["gates", 22, 430, 362, 290, 0, plan(2, 4, "lantern", "shield"), 0, 460],
+  ["smashes", 9, 435, 362, 300, 0, plan(2, 4, "giant", "lantern"), 0, 460],
+  ["lanterns", 6, 430, 362, 290, 0, plan(1, 3, "lantern", "lantern", "shield"), 0, 450],
+  ["drops", 38, 450, 356, 300, 0, plan(2, 3, "lantern", "magnet", "shield"), 0, 440],
+  ["gates", 25, 435, 360, 280, 30, plan(2, 4, "lantern", "shield"), 0, 440],
+  ["drops", 36, 430, 360, 270, 0, plan(2, 4, "lantern", "magnet"), 120, 460],
+  ["smashes", 13, 465, 352, 310, 0, plan(2, 3, "giant", "lantern"), 0, 430],
+  ["gates", 32, 460, 352, 290, 0, plan(2, 3, "lantern", "shield", "lantern", "giant"), 120, 440],
+];
+
+const WORLDS: ReadonlyArray<readonly Row[]> = [GARDEN, BAZAAR, VALLEY];
 
 export const LEVELS: readonly Level[] = WORLDS.flatMap((rows, world) =>
-  rows.map(([goal, count, speed, gap, swing, amp, powers, wind = 0], i): Level => ({
+  rows.map(([goal, count, speed, gap, swing, amp, powers, wind = 0, dark = 0], i): Level => ({
     index: world * LEVELS_PER_WORLD + i,
     world,
     goal,
@@ -84,6 +102,7 @@ export const LEVELS: readonly Level[] = WORLDS.flatMap((rows, world) =>
     seed: 7001 + world * 100 + i,
     powers,
     wind,
+    dark,
     pace: {
       // Bölüm içinde çok hafif hızlanma: sona doğru heyecan artsın.
       speed: (passed) => Math.min(speed + passed * 2, speed + 60),
@@ -166,7 +185,8 @@ export interface Scene {
 }
 
 export type SceneId = "start" | "shield" | "taunt" | "giant" | "gardenEnd" | "gardenFixed"
-  | "bazaarStart" | "wind" | "bazaarTaunt" | "bazaarEnd" | "bazaarFixed";
+  | "bazaarStart" | "wind" | "bazaarTaunt" | "bazaarEnd" | "bazaarFixed"
+  | "valleyStart" | "valleyTaunt" | "valleyWind" | "valleyEnd" | "valleyFixed";
 
 export const SCENES: readonly Scene[] = [
   { id: "start", before: 0, speakers: ["mina", "gumbur", "tugi", "mina"] },
@@ -180,6 +200,11 @@ export const SCENES: readonly Scene[] = [
   { id: "bazaarTaunt", before: 20, speakers: ["gumbur", "tugi", "gumbur"] },
   { id: "bazaarEnd", after: 23, speakers: ["mina", "gumbur", "tugi", "gumbur"] },
   { id: "bazaarFixed", restored: 1, speakers: ["mina", "tugi", "gumbur"] },
+  { id: "valleyStart", before: 24, speakers: ["mina", "gumbur", "tugi", "mina"] },
+  { id: "valleyTaunt", before: 29, speakers: ["gumbur", "tugi", "gumbur"] },
+  { id: "valleyWind", before: 33, speakers: ["gumbur", "mina"] },
+  { id: "valleyEnd", after: 35, speakers: ["mina", "gumbur", "tugi", "gumbur"] },
+  { id: "valleyFixed", restored: 2, speakers: ["mina", "tugi", "gumbur"] },
 ];
 
 /** Sahnenin geçtiği dünya (arka plan için). */

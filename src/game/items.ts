@@ -3,7 +3,8 @@ import { createRng } from "../core/rng";
 import type { PowerPlan } from "./levels";
 import { T, WORLD_W } from "./tuning";
 
-export type PowerKind = "shield" | "magnet" | "slow" | "rocket" | "giant";
+export type PowerKind = "shield" | "magnet" | "slow" | "rocket" | "giant" | "lantern";
+/** Sonsuz modda çıkan güçler. Fener yalnızca gece bölümlerinde vardır. */
 export const POWERS: readonly PowerKind[] = ["giant", "shield", "magnet", "slow", "rocket"];
 
 /** Havada duran toplanabilir: renk damlası ya da güç. */

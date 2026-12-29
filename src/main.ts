@@ -690,6 +690,8 @@ function showLevel(level: Level, result: number | null = null): void {
       ? t().winText[(result as 1 | 2 | 3) - 1]!
       : result === 0
         ? t().almost(Math.min(done, level.count), level.count)
+        : level.dark > 0
+          ? level.wind > 0 ? t().stormHint : t().nightHint
         : level.wind > 0
           ? t().windHint
           : t().heartsHint;

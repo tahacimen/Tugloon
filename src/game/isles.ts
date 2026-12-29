@@ -8,7 +8,8 @@ import { LEVELS, type StoryProgress, starsOf } from "./levels";
  * tutarsız hale gelemez.
  */
 export type PartId = "garden" | "trees" | "houses" | "falls" | "mill"
-  | "square" | "stalls" | "fountain" | "towers" | "dome";
+  | "square" | "stalls" | "fountain" | "towers" | "dome"
+  | "meadow" | "pond" | "lamps" | "manor";
 
 export interface Repair {
   id: PartId;
@@ -17,7 +18,7 @@ export interface Repair {
 
 /**
  * Dünya başına onarımlar; sıra art.ts'teki ISLE_PARTS ile aynıdır.
- * Toplam 30 ve 32: dünyadaki 36 yıldızın hepsi gerekmez, birkaç bölümde eksik kalan da bitirir.
+ * Toplam 30–32: dünyadaki 36 yıldızın hepsi gerekmez, birkaç bölümde eksik kalan da bitirir.
  */
 export const REPAIRS: ReadonlyArray<readonly Repair[]> = [
   [
@@ -33,6 +34,13 @@ export const REPAIRS: ReadonlyArray<readonly Repair[]> = [
     { id: "fountain", cost: 6 },
     { id: "towers", cost: 8 },
     { id: "dome", cost: 10 },
+  ],
+  [
+    { id: "meadow", cost: 3 },
+    { id: "trees", cost: 5 },
+    { id: "pond", cost: 6 },
+    { id: "lamps", cost: 8 },
+    { id: "manor", cost: 10 },
   ],
 ];
 

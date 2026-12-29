@@ -10,7 +10,8 @@ import { Particles } from "../render/particles";
 import {
   type IsleView, type MapView, type TalkView, drawIsleScene, drawMap, drawMenuStage, drawTalk, islePlace,
 } from "../render/stage";
-import { drawWind, drawWindArrows } from "../render/wind";
+import { drawNight } from "../render/night";
+import { drawBlower, drawWind, drawWindArrows } from "../render/wind";
 import type { Audio } from "../platform/audio";
 import type { Haptics } from "../platform/haptics";
 import {
@@ -39,6 +40,7 @@ import { HEARTS, type Level } from "./levels";
 import { balloonHitsBarrier } from "./collision";
 import { type Score, createScore, registerPass, registerSmash, resetScore } from "./scoring";
 import { DEFAULT_SKIN, type Skin } from "./skins";
+import { Night } from "./night";
 import { Wind } from "./wind";
 import { ENDLESS, T, WORLD_W, comboMultiplier } from "./tuning";
 
@@ -83,6 +85,8 @@ export class World {
   level: Level | null = null;
   /** Hikayede kalan can. */
   hearts = HEARTS;
+  /** Toplanan fener sayısı. */
+  lanterns = 0;
   /** Güçle kırılan kapı sayısı. */
   smashes = 0;
   /** Harita ve konuşma sahnelerinin çizim bilgisi — arayüz doldurur. */
@@ -97,6 +101,7 @@ export class World {
   private parallax = new Parallax();
   private particles = new Particles();
   private wind = new Wind();
+  private night = new Night();
 
   private worldH = 1920;
   private balloonY = 1267;
@@ -182,6 +187,20 @@ export class World {
     return this.smashing ? 0 : this.wind.push;
   }
 
+  /** Bu nokta oyuncuya görünüyor mu? Gece bölümleri için — testler kullanır. */
+  litAt(x: number, y: number): boolean {
+    return this.night.sees(x - this.balloon.x, y - this.balloonY);
+  }
+
+  /** Balonun üstündeki en yakın fener — testler kullanır. */
+  get nextLantern(): { x: number; y: number } | null {
+    let best: Item | null = null;
+    for (const it of this.items.list) {
+      if (it.power === "lantern" && it.y < this.balloonY && (!best || it.y > best.y)) best = it;
+    }
+    return best;
+  }
+
   /** Menü sahnesi: bariyersiz, ölümsüz, sadece süzülen balon. */
   enterMenu(): void {
     this.resetRun();
@@ -223,6 +242,7 @@ export class World {
       this.bandMix = this.bandTarget = this.level.world;
       this.parallax.reset(this.worldH, this.level.world);
       this.wind.reset(opts.seed, this.level.wind);
+      this.night.reset(this.level.dark);
     } else {
       this.items.reset(opts.seed);
     }
@@ -238,10 +258,12 @@ export class World {
     this.parallax.reset(this.worldH);
     this.particles.clear();
     this.wind.reset(0, 0);
+    this.night.reset(0);
     this.clearPowers();
     this.shouts.length = 0;
     this.drops = 0;
     this.smashes = 0;
+    this.lanterns = 0;
     this.hearts = HEARTS;
     this.wonFor = 0;
     this.vivid = this.vividTarget = T.VIVID_MIN;
@@ -371,6 +393,7 @@ export class World {
       this.rocketGates > 0 ? T.ROCKET_FACTOR : this.slowLeft > 0 ? T.SLOW_FACTOR : 1;
     const worldDt = dt * factor;
     const speed = this.field.pace.speed(this.score.passed);
+    this.night.step(dt);
     if (this.wind.step(dt)) this.audio.gust();
     // Dev Tugi ve roket ağırdır; rüzgâr itemez (windPush 0 döner).
     this.balloon.vx += this.windPush * T.K_TAUT * (this.input.held ? 1 : T.WIND_FREE) * dt;
@@ -507,6 +530,14 @@ export class World {
 
   /** Gücü balona verir. Toplama ve testler kullanır. */
   givePower(kind: PowerKind): void {
+    if (kind === "lantern") {
+      // Sık gelir; yazı çıkarmaz, etkisi zaten ekranda görünür.
+      this.lanterns++;
+      this.night.light();
+      this.audio.power();
+      this.haptics.fire("medium");
+      return;
+    }
     if (kind === "shield") this.shield = true;
     else if (kind === "magnet") this.magnetLeft = T.MAGNET_TIME;
     else if (kind === "slow") this.slowLeft = T.SLOW_TIME;
@@ -538,6 +569,7 @@ export class World {
       case "gates": return this.score.passed;
       case "perfects": return this.run.perfects;
       case "smashes": return this.smashes;
+      case "lanterns": return this.lanterns;
       default: return 0;
     }
   }
@@ -750,7 +782,18 @@ export class World {
     for (const b of this.field.list) {
       if (this.phase !== "won" && !b.broken) drawBarrier(g, b, this.gateColor(b.serial), rainbow(b.serial * 2 + 4));
     }
-    if (this.phase !== "won") for (const it of this.items.list) drawItem(g, it, this.skin, nowMs);
+    const night = this.night.active;
+    if (this.phase !== "won") {
+      for (const it of this.items.list) if (!night || !it.power) drawItem(g, it, this.skin, nowMs);
+    }
+    if (night) {
+      // Kazanınca gün ağarır.
+      drawNight(g, this.night, balloonRenderX(this.balloon, alpha), this.balloonY, h, 1 - this.wonFor * 1.4, nowMs);
+      // Işık açıkken Gümbür kapıların arkasında kalır, yolu örtmez.
+      if (this.phase !== "won") drawBlower(g, this.wind, h, nowMs, (900 - this.night.radius) / 300);
+      // Güçler ve fenerler karanlıkta da parlar: nereye gidileceği belli olsun.
+      if (this.phase !== "won") for (const it of this.items.list) if (it.power) drawItem(g, it, this.skin, nowMs);
+    }
 
     if (this.phase !== "dead") {
       const bx = balloonRenderX(this.balloon, alpha);
@@ -800,6 +843,7 @@ export class World {
     if (this.giantLeft > 0) powers.push(["giant", this.giantLeft / T.GIANT_TIME]);
     if (this.rocketGates > 0) powers.push(["rocket", this.rocketGates / T.ROCKET_GATES]);
     if (this.magnetLeft > 0) powers.push(["magnet", this.magnetLeft / T.MAGNET_TIME]);
+    if (this.night.hold > 0) powers.push(["lantern", this.night.hold / T.LANTERN_TIME]);
     if (this.slowLeft > 0) powers.push(["slow", this.slowLeft / T.SLOW_TIME]);
     const sky = bandName(bandIndex(this.score.passed));
     return {

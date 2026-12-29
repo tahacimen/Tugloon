@@ -2,15 +2,27 @@ import type { Wind } from "../game/wind";
 import { WORLD_W } from "../game/tuning";
 import { type G, gumbur, oval } from "./art";
 
+/** Gümbür'ün ekran kenarındaki yeri. */
+function blowerAt(w: Wind, h: number, nowMs: number): readonly [number, number] {
+  const edge = w.dir > 0 ? 0 : WORLD_W;
+  return [edge - w.dir * (260 - w.show * 330), h * 0.24 + Math.sin(nowMs / 300) * 8];
+}
+
+/** Üfleyen Gümbür. Gece bölümlerinde karanlığın önüne de çizilir: yön ondan okunur. */
+export function drawBlower(g: G, w: Wind, h: number, nowMs: number, alpha = 1): void {
+  if (w.show < 0.02 || alpha <= 0) return;
+  const [x, y] = blowerAt(w, h, nowMs);
+  g.globalAlpha = Math.min(1, alpha);
+  gumbur(g, x, y, 1.15 + w.blow * 0.1 * Math.sin(nowMs / 60));
+  g.globalAlpha = 1;
+}
+
 /** Kapıların arkasında: kenardan üfleyen Gümbür ve esinti çizgileri. */
 export function drawWind(g: G, w: Wind, h: number, nowMs: number): void {
   if (w.show < 0.02) return;
   const d = w.dir;
-  const edge = d > 0 ? 0 : WORLD_W;
-
-  const x = edge - d * (260 - w.show * 330);
-  const y = h * 0.24 + Math.sin(nowMs / 300) * 8;
-  gumbur(g, x, y, 1.15 + w.blow * 0.1 * Math.sin(nowMs / 60));
+  const [x, y] = blowerAt(w, h, nowMs);
+  drawBlower(g, w, h, nowMs);
 
   g.lineCap = "round";
   for (let i = 0; i < 10; i++) {

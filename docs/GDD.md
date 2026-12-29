@@ -547,17 +547,24 @@ Sarsıntı Ayarlar'dan kapatılır; cihazda "hareketi azalt" açıksa kapalı ba
 yıldız. Reklamla devam ve koşu rozetleri hikayede yoktur; rekorlar etkilenmez.
 Bölümler `levels.ts` içindedir. Test: her bölüm üç ip uzunluğunda üç yıldızla
 bitirilebilir, dikkatsiz oyuncu (±150 DB şaşan) 8 denemede en az 2 kez geçer.
-Şu an ilk iki dünya (24 bölüm) açık, diğer üçü haritada "yakında".
+Şu an ilk üç dünya (36 bölüm) açık, diğer ikisi haritada "yakında".
 
 **Rüzgâr (2. dünya, Altın Çarşı).** Gümbür kenardan belirir, 1 s uyarır, 2,6 s üfler.
 Şiddet ivme değil kayma olarak verilir (95–170 DB), bu yüzden her ip uzunluğunda aynı
 kadar iter. Oyuncu ipi Gümbür'e doğru çekerek dengeler; Dev Tugi ve roket etkilenmez.
 Test: dengeleyen, umursamayandan belirgin fazla yıldız alır. Sonsuz modda rüzgâr yoktur.
 
+**Gece (3. dünya, Fener Vadisi).** Yalnızca Tugi'nin çevresi aydınlıktır (taban
+yarıçap 430–540 DB; iki kapı arası 560 DB). Aydınlık alan yatay elipstir: kapı
+görünüyorsa boşluğu da görünür. Fener 3 s tam ışık verir, sonra yavaşça söner; güçler
+ve fenerler karanlıkta da parlar. Yeni hedef: fener toplama. Testteki pilot yalnızca
+aydınlıktaki kapıyı görür. 34. ve 36. bölümlerde rüzgâr da vardır.
+
 **Ada onarımı.** Haritadaki ada gri başlar; yıldızlar beş parçaya harcanır (bahçe 3,
 ağaçlar 4, ev 6, şelale 8, değirmen 9 = 30 yıldız; dünyada 36 var). Sıra serbesttir.
 Bakiye saklanmaz, "kazanılan − harcanan" diye hesaplanır. Ada bitince kısa bir sahne
-oynar ve o adanın kostümü açılır (Çilek, Karpuz); bunlar rozetle açılmaz. Altın
-Çarşı'nın parçaları: meydan 3, tezgâhlar 5, çeşme 6, kuleler 8, kubbe 10 = 32.
+oynar ve o adanın kostümü açılır (Çilek, Karpuz, Fener); bunlar rozetle açılmaz. Altın
+Çarşı'nın parçaları: meydan 3, tezgâhlar 5, çeşme 6, kuleler 8, kubbe 10 = 32. Fener
+Vadisi: çayır 3, ağaçlar 5, gölet 6, fenerler 8, konak 10 = 32.
 
-**Sırada:** dünya 3–5, başka kostümler, günlük sandık. Sayısal ayarların hepsi `tuning.ts` içindedir.
+**Sırada:** dünya 4–5, başka kostümler, günlük sandık. Sayısal ayarların hepsi `tuning.ts` içindedir.

@@ -198,6 +198,19 @@ export function tugi(g: G, x: number, y: number, r: number, skin: Skin, pose: Po
         }
         g.stroke();
       }
+    } else if (skin.decor === "lantern") {
+      // Kâğıt fener: yatay kaburgalar, altta ve üstte kırmızı kuşak.
+      for (const y of [-14, 6, 24]) {
+        g.strokeStyle = "#d9481cb0";
+        g.lineWidth = 2.6;
+        g.beginPath();
+        g.moveTo(-52, y - 5);
+        g.quadraticCurveTo(0, y + 9, 52, y - 5);
+        g.stroke();
+      }
+      box(g, -40, -56, 80, 13, 2, "#d3123a");
+      box(g, -40, 38, 80, 20, 2, "#d3123a");
+      box(g, -40, 36, 80, 3.5, 0, "#ffd92e");
     }
     box(g, -60, -34, 120, 9, 0, "#7a3a12");
     g.restore();
@@ -209,6 +222,9 @@ export function tugi(g: G, x: number, y: number, r: number, skin: Skin, pose: Po
     } else if (skin.decor === "melon") {
       stroke(g, 7, -58, 7, Math.PI, TAU * 0.95, "#5a8a1f", 4.5);
       oval(g, -9, -55, 11, 5, "#46d162");
+    } else if (skin.decor === "lantern") {
+      stroke(g, 0, -57, 8, Math.PI, TAU, "#ffd92e", 4);
+      for (const k of [-6, 0, 6]) box(g, k - 1.5, 62, 3, 15, 1, "#ffd92e");
     }
 
     oval(g, -25, -36, 8, 12, skin.gloss, 0.75);
@@ -365,6 +381,18 @@ export function gateBeam(g: G, x: number, y: number, w: number, h: number, color
 // -------------------------------------------------------------------- simgeler
 
 /** Güç simgesi, yarıçap 50. */
+/** Kâğıt fener; merkez gövdenin ortası. */
+const lantern = (g: G, x: number, y: number, s: number): void =>
+  at(g, x, y, s, () => {
+    stroke(g, 0, -20, 7, Math.PI, TAU, "#ffe9a0", 3);
+    oval(g, 0, 0, 21, 22, "#ff9a1f");
+    oval(g, 0, 0, 13, 21, "#ffc93a");
+    oval(g, 0, 1, 7, 15, "#fff6b8");
+    box(g, -11, -24, 22, 7, 3, "#d3123a");
+    box(g, -11, 17, 22, 7, 3, "#d3123a");
+    box(g, -1.5, 24, 3, 9, 1, "#ffd92e");
+  });
+
 export function powerIcon(g: G, kind: PowerKind, skin: Skin): void {
   const disc = (a: string, b: string, c: string): void => {
     oval(g, 0, 0, 50, 50, "#fff");
@@ -414,6 +442,12 @@ export function powerIcon(g: G, kind: PowerKind, skin: Skin): void {
       oval(g, 0, -9, 6, 6, "#2fb4ff");
       g.restore();
       break;
+    case "lantern":
+      oval(g, 0, 0, 82, 82, "#ffd95a26");
+      oval(g, 0, 0, 64, 64, "#ffd95a40");
+      disc("#7a4bff", "#4a1cae", "#2a0c78");
+      lantern(g, 0, 0, 1);
+      break;
     case "giant":
       disc("#fff0a0", "#ff8a2b", "#e0301e");
       tugi(g, 0, 1, 25, skin);
@@ -455,6 +489,9 @@ export function goalIcon(g: G, goal: GoalKind, skin: Skin): void {
       break;
     case "perfects":
       star(g, 0, 0, 40);
+      break;
+    case "lanterns":
+      powerIcon(g, "lantern", skin);
       break;
     case "smashes":
       powerIcon(g, "giant", skin);
@@ -649,6 +686,64 @@ export const ISLE_PARTS: ReadonlyArray<readonly IslePart[]> = [
       draw: (g, t) => dome(g, 0, 1.35, "#ff9320", "#cf5400", t),
     },
   ],
+  // Fener Vadisi
+  [
+    {
+      z: 1, grows: false, at: [0, 0],
+      draw: (g) => {
+        rock(g, "#b46cff", "#6a2cd0");
+        [-172, -112, -30, 20, 176].forEach((x, i) => flower(g, x, 14 + (i % 2) * 9, i % 2 ? "#fff" : "#ff8de0"));
+      },
+    },
+    {
+      z: 2, grows: true, at: [-135, -90],
+      draw: (g) => {
+        tree(g, -135, 0, 1.35, "#ff8de0", "#c23aa8");
+        tree(g, 140, 0, 1.2, "#ff8de0", "#c23aa8");
+      },
+    },
+    {
+      z: 5, grows: false, at: [82, 20],
+      draw: (g, t) => {
+        oval(g, 82, 21, 56, 15, "#e7d4ff");
+        oval(g, 82, 21, 48, 11.5, "#3f8dff");
+        for (let i = 0; i < 2; i++) {
+          // Suda genişleyen halkalar
+          const p = (t * 0.4 + i / 2) % 1;
+          g.strokeStyle = `rgba(255,255,255,${(0.6 * (1 - p)).toFixed(2)})`;
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.ellipse(74, 21, 6 + p * 34, 2 + p * 8, 0, 0, TAU);
+          g.stroke();
+        }
+        oval(g, 104, 19, 11, 4, "#43c93f");
+        flower(g, 106, 14, "#ff8de0");
+      },
+    },
+    {
+      z: 4, grows: true, at: [0, -60],
+      draw: (g, t) => {
+        [-184, -82, 84, 186].forEach((x, i) => {
+          const y = i % 3 ? 6 : 10;
+          box(g, x - 2.5, y - 70, 5, 72, 2, "#4a1cae");
+          const glow = 1 + Math.sin(t * 3 + i * 1.7) * 0.08;
+          oval(g, x, y - 72, 34 * glow, 34 * glow, "#ffd95a38");
+          lantern(g, x, y - 72, 0.72);
+        });
+        // Ateş böcekleri
+        for (let i = 0; i < 6; i++) {
+          const fx = -150 + i * 60 + Math.sin(t * 0.9 + i * 2) * 16;
+          const fy = -118 - (i % 3) * 22 + Math.cos(t * 1.2 + i) * 12;
+          oval(g, fx, fy, 7, 7, "#fff28a40");
+          oval(g, fx, fy, 3, 3, "#fff28a");
+        }
+      },
+    },
+    {
+      z: 3, grows: true, at: [0, -80],
+      draw: (g) => house(g, 0, 2, 1.5, "#ffe4fb", "#5b2be0"),
+    },
+  ],
 ];
 
 const zOrder = (parts: readonly IslePart[]): IslePart[] => [...parts].sort((a, b) => a.z - b.z);
@@ -705,16 +800,7 @@ export const ISLANDS: ReadonlyArray<(g: G) => void> = [
   },
   // Fener Vadisi
   (g) => {
-    rock(g, "#b46cff", "#6a2cd0");
-    tree(g, -135, 0, 1.35, "#ff8de0", "#c23aa8");
-    tree(g, 140, 0, 1.2, "#ff8de0", "#c23aa8");
-    house(g, 0, 2, 1.5, "#ffe4fb", "#5b2be0");
-    for (const x of [-90, -55, 70, 100]) {
-      box(g, x - 2, -62, 4, 64, 2, "#4a1cae");
-      oval(g, x, -66, 25, 27, "#ffd02e44");
-      oval(g, x, -66, 13, 16, "#ffb21a");
-      oval(g, x - 3, -70, 5, 7, "#fff6b8");
-    }
+    for (const p of zOrder(ISLE_PARTS[2]!)) p.draw(g, 0);
   },
   // Yıldız Limanı
   (g) => {

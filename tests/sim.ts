@@ -45,6 +45,7 @@ import {
   recordStars,
   sceneFor,
 } from "../src/game/levels";
+import { Night } from "../src/game/night";
 import { Wind } from "../src/game/wind";
 import { REPAIRS, canRepairAny, isFixed, isleDone, repair, starBalance } from "../src/game/isles";
 import { ISLE_PARTS } from "../src/render/art";
@@ -1016,14 +1017,22 @@ section("14. Hikaye bölümleri");
     const rng = createRng(seed);
     let target: unknown = null;
     let miss = 0;
+    let aim = WORLD_W / 2;
     let i = 0;
     for (; i < 120 * maxSec && w.phase === "play"; i++) {
+      // Pilot yalnızca aydınlıktaki kapıyı görür; göremiyorsa parlayan fenere gider.
       const n = w.nextBarrier;
-      if (n && n !== target) {
-        target = n;
-        miss = rng.range(-slip, slip);
+      const lamp = w.nextLantern;
+      if (n && w.litAt(n.gapCenter, n.y + T.THICKNESS)) {
+        if (n !== target) {
+          target = n;
+          miss = rng.range(-slip, slip);
+        }
+        aim = n.gapCenter;
+      } else if (n && lamp && lamp.y > n.y) {
+        aim = lamp.x;
       }
-      p.handleX = (n?.gapCenter ?? WORLD_W / 2) + miss - w.windPush * heed;
+      p.handleX = aim + miss - w.windPush * heed;
       w.step(T.FIXED_DT);
     }
     out.time = i * T.FIXED_DT;
@@ -1113,6 +1122,38 @@ section("14. Hikaye bölümleri");
     check("her esinti en az 0,9 s önceden belli", least >= 0.9 && least < Infinity, `${least.toFixed(2)} s`);
     check("rüzgâr iki yönden de esiyor", flips > 5);
   }
+
+  // Gece
+  const dark = LEVELS.filter((l) => l.dark > 0);
+  check("gece yalnız 3. dünyada", dark.length === LEVELS_PER_WORLD && dark.every((l) => l.world === 2));
+  check(
+    "her gece bölümünde fener var",
+    dark.every((l) => l.powers?.kinds.includes("lantern")),
+  );
+  {
+    // Aynı bölüm, fenersiz: ışık hiç büyümeyince daha zor olmalı.
+    const sum = (strip: boolean): number =>
+      dark.filter((l) => l.goal === "gates").reduce((n, l) => {
+        const lv = strip ? { ...l, powers: null } : { ...l, powers: { ...l.powers!, kinds: ["lantern"] as const } };
+        for (let s = 1; s <= 12; s++) n += play(lv, 130, s).stars;
+        return n;
+      }, 0);
+    const [withLamp, without] = [sum(false), sum(true)];
+    check("fener toplamak işe yarıyor", withLamp > without, `fenerli ${withLamp}, fenersiz ${without}`);
+
+    const nt = new Night();
+    nt.reset(450);
+    for (let i = 0; i < 120 * 8; i++) nt.step(T.FIXED_DT);
+    const dim = nt.radius;
+    nt.light();
+    for (let i = 0; i < 60; i++) nt.step(T.FIXED_DT);
+    const lit = nt.radius;
+    for (let i = 0; i < 120 * 12; i++) nt.step(T.FIXED_DT);
+    check("ışık büyür, sonra tabana iner", dim < 460 && lit > 1200 && nt.radius < 460 && nt.radius >= 450);
+    nt.reset(0);
+    check("gündüz her yer görünür", nt.sees(5000, -5000));
+  }
+  check("fener sonsuz modda çıkmaz", !POWERS.includes("lantern"));
 
   // Canlar: hep duvara süren oyuncu kaybeder; yıldız ve rozet almaz.
   {

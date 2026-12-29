@@ -176,7 +176,7 @@ export interface IsleView {
 }
 
 /** Ada bitince Mina'nın durduğu yer (dünya başına), onarılanları örtmesin. */
-const MINA_X = [-5, -100];
+const MINA_X = [-5, -100, -42];
 
 /** Adanın ekrandaki yeri; kıvılcımlar da aynı dönüşümü kullanır. */
 export function islePlace(v: IsleView): { x: number; y: number; s: number } {

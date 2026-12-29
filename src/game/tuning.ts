@@ -123,6 +123,19 @@ export const T = {
   /** İp bırakılmışken rüzgârın etkisi (tutarkene oranı). */
   WIND_FREE: 0.3,
 
+  // ------------------------------------------------------------- gece (hikaye)
+  /** Fener ışığının dikey yarıçapı (DB) — balondan ekranın tepesine kadar. */
+  LIGHT_FULL: 1300,
+  /** Aydınlık elipsin en/boy oranı. */
+  LIGHT_WIDE: 1.55,
+  /** Yarıçapın bu oranına kadar her şey rahat okunur. */
+  LIGHT_CLEAR: 0.9,
+  /** Işığın büyüme ve sönme hızı (1/s). */
+  LIGHT_UP: 6,
+  LIGHT_DOWN: 0.9,
+  /** Fener kaç saniye tam ışık verir. */
+  LANTERN_TIME: 3,
+
   // -------------------------------------------------------- damlalar ve güçler
   /** Balonun ÇİZİLEN yarıçapı (DB). Çarpışma HIT_R'dir; fark affedicilik payıdır. */
   VISUAL_R: 58,

@@ -21,10 +21,10 @@ const BADGE_IDS = [
 ] as const;
 type BadgeId = (typeof BADGE_IDS)[number];
 
-const SKIN_IDS = ["mercan", "deniz", "lavanta", "altin", "aurora", "cilek", "karpuz"] as const;
+const SKIN_IDS = ["mercan", "deniz", "lavanta", "altin", "aurora", "cilek", "karpuz", "fener"] as const;
 type SkinId = (typeof SKIN_IDS)[number];
 
-type PowerId = "shield" | "magnet" | "slow" | "rocket" | "giant";
+type PowerId = "shield" | "magnet" | "slow" | "rocket" | "giant" | "lantern";
 
 interface Strings {
   // hikaye
@@ -53,6 +53,8 @@ interface Strings {
   goalText: Record<GoalKind, (n: number) => string>;
   heartsHint: string;
   windHint: string;
+  nightHint: string;
+  stormHint: string;
   levelWon: string;
   levelLost: string;
   almost: (done: number, count: number) => string;
@@ -154,6 +156,7 @@ const TR: Strings = {
   costLabel: (n) => `${n} yıldız`,
   partName: { garden: "Bahçe", trees: "Ağaçlar", houses: "Ev", falls: "Şelale", mill: "Değirmen",
     square: "Meydan", stalls: "Tezgâhlar", fountain: "Çeşme", towers: "Kuleler", dome: "Kubbe",
+    meadow: "Çayır", pond: "Gölet", lamps: "Fenerler", manor: "Konak",
   },
   needIsland: (name) => `${name} onarılınca`,
   newCostume: (name) => `Yeni kostüm: ${name}`,
@@ -173,8 +176,11 @@ const TR: Strings = {
     drops: (n) => `${n} renk damlası topla`,
     gates: (n) => `${n} kapıdan geç`,
     perfects: (n) => `${n} kez kapının tam ortasından geç`,
+    lanterns: (n) => `${n} fener topla`,
     smashes: (n) => `Dev Tugi ile ${n} kapı kır`,
   },
+  nightHint: "Karanlık bölüm: her fener yolunu biraz aydınlatır.",
+  stormHint: "Karanlık ve rüzgârlı: fenerleri topla, ipi Gümbür'e doğru çek.",
   windHint: "Rüzgârlı bölüm: Gümbür üfleyince ipi ona doğru çek.",
   heartsHint: "Kalan her can bir yıldız.",
   levelWon: "Bölüm tamam!",
@@ -241,6 +247,32 @@ const TR: Strings = {
       "Manav bana karpuz kostümü hediye etti! Nasıl olmuşum?",
       "...Bana da bir dilim ayırmışlar mıdır acaba?",
     ],
+    valleyStart: [
+      "Burası Fener Vadisi olmalı. Neden bu kadar karanlık?",
+      "Fenerlerin ışığını da yuttum! Artık beni kimse bulamaz!",
+      "Mina, burnumun ucundan ötesini göremiyorum!",
+      "Birkaç fener hâlâ yanıyor. Topladıkça yolumuz aydınlanır.",
+    ],
+    valleyTaunt: [
+      "Şey... Hâlâ orada mısınız?",
+      "Buradayız! Yoksa karanlıktan korkuyor musun?",
+      "Korkmuyorum! Sadece... çok uzaklaşmayın, olur mu?",
+    ],
+    valleyWind: [
+      "Titremiyorum! Üflüyorum ben, üflüyorum!",
+      "Hem rüzgâr hem karanlık. İpini sıkı tutuyorum Tugi!",
+    ],
+    valleyEnd: [
+      "Bütün fenerler yandı! Vadi ışıl ışıl!",
+      "Karanlıkta ilk kez biri beni aradı...",
+      "Bizimle gel Gümbür! Bayram sensiz olmasın.",
+      "Olmaz! Herkes bana kızgındır. Ben Yıldız Limanı'na gidiyorum!",
+    ],
+    valleyFixed: [
+      "Konağın ışıkları yandı! Vadi yine sıcacık!",
+      "Bana kâğıttan bir fener kostümü yaptılar! Parlıyor muyum?",
+      "...Oradan bakınca güzel görünüyor. Artık o kadar karanlık değil.",
+    ],
   },
 
   play: "Oyna",
@@ -303,6 +335,7 @@ const TR: Strings = {
   colorsBack: "Renkler döndü!",
   totalDrops: "Toplanan damla",
   powerName: {
+    lantern: "Fener",
     shield: "Kalkan!",
     magnet: "Mıknatıs!",
     slow: "Kum saati!",
@@ -361,6 +394,7 @@ const TR: Strings = {
     aurora: "Aurora",
     cilek: "Çilek",
     karpuz: "Karpuz",
+    fener: "Fener",
   },
   months: [
     "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
@@ -380,6 +414,7 @@ const EN: Strings = {
   costLabel: (n) => `${n} stars`,
   partName: { garden: "Garden", trees: "Trees", houses: "House", falls: "Waterfall", mill: "Windmill",
     square: "Square", stalls: "Stalls", fountain: "Fountain", towers: "Towers", dome: "Dome",
+    meadow: "Meadow", pond: "Pond", lamps: "Lanterns", manor: "Manor",
   },
   needIsland: (name) => `Restore ${name}`,
   newCostume: (name) => `New costume: ${name}`,
@@ -399,8 +434,11 @@ const EN: Strings = {
     drops: (n) => `Collect ${n} color drops`,
     gates: (n) => `Pass ${n} gates`,
     perfects: (n) => `Pass through the exact center ${n} times`,
+    lanterns: (n) => `Collect ${n} lanterns`,
     smashes: (n) => `Smash ${n} gates as Giant Tugi`,
   },
+  nightHint: "Dark level: each lantern lights your way for a while.",
+  stormHint: "Dark and windy: grab lanterns and pull the string toward Rumble.",
   windHint: "Windy level: when Rumble blows, pull the string toward him.",
   heartsHint: "Every heart you keep is a star.",
   levelWon: "Level complete!",
@@ -467,6 +505,32 @@ const EN: Strings = {
       "The fruit seller gave me a watermelon costume! How do I look?",
       "...Do you think they saved a slice for me?",
     ],
+    valleyStart: [
+      "This must be Lantern Valley. Why is it so dark?",
+      "I swallowed the lantern light too! Now nobody can find me!",
+      "Mina, I can't see past the tip of my nose!",
+      "A few lanterns are still lit. Each one we grab lights our way.",
+    ],
+    valleyTaunt: [
+      "Um... Are you still there?",
+      "We're here! Are you afraid of the dark?",
+      "I am not! Just... don't go too far away, okay?",
+    ],
+    valleyWind: [
+      "I'm not shivering! I'm blowing! Blowing!",
+      "Wind and darkness together. I've got your string, Tugi!",
+    ],
+    valleyEnd: [
+      "Every lantern is lit! The valley is glowing!",
+      "Nobody ever came looking for me in the dark before...",
+      "Come with us, Rumble! It's no festival without you.",
+      "I can't! Everyone must be angry with me. I'm going to Star Harbor!",
+    ],
+    valleyFixed: [
+      "The manor lights are on! The valley feels warm again!",
+      "They made me a paper lantern costume! Am I glowing?",
+      "...It looks nice from here. Not so dark anymore.",
+    ],
   },
 
   play: "Play",
@@ -529,6 +593,7 @@ const EN: Strings = {
   colorsBack: "Colors are back!",
   totalDrops: "Drops collected",
   powerName: {
+    lantern: "Lantern",
     shield: "Shield!",
     magnet: "Magnet!",
     slow: "Hourglass!",
@@ -587,6 +652,7 @@ const EN: Strings = {
     aurora: "Aurora",
     cilek: "Strawberry",
     karpuz: "Watermelon",
+    fener: "Lantern",
   },
   months: [
     "January", "February", "March", "April", "May", "June",
