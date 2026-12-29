@@ -549,5 +549,9 @@ Bölümler `levels.ts` içindedir. Test: her bölüm üç ip uzunluğunda üç y
 bitirilebilir, dikkatsiz oyuncu (±150 DB şaşan) 8 denemede en az 2 kez geçer.
 Şu an 1. dünya (12 bölüm) açık, diğer dördü haritada "yakında".
 
-**Sırada:** ada onarımı (yıldızların harcanacağı yer), dünya 2–5, kostümler, günlük
-sandık. Sayısal ayarların hepsi `tuning.ts` içindedir.
+**Ada onarımı.** Haritadaki ada gri başlar; yıldızlar beş parçaya harcanır (bahçe 3,
+ağaçlar 4, ev 6, şelale 8, değirmen 9 = 30 yıldız; dünyada 36 var). Sıra serbesttir.
+Bakiye saklanmaz, "kazanılan − harcanan" diye hesaplanır. Ada bitince kısa bir sahne
+oynar ve Çilek kostümü açılır; bu kostüm rozetle açılmaz.
+
+**Sırada:** dünya 2–5, başka kostümler, günlük sandık. Sayısal ayarların hepsi `tuning.ts` içindedir.

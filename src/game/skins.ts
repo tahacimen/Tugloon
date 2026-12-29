@@ -16,6 +16,10 @@ export interface Skin {
   /** Düğüm ve spekülar nokta. */
   knot: string;
   gloss: string;
+  /** Üstüne çizilen kostüm. */
+  decor?: "strawberry";
+  /** Rozet yerine bu dünyanın adası onarılınca açılır. */
+  island?: number;
 }
 
 export const SKINS: readonly Skin[] = [
@@ -64,6 +68,17 @@ export const SKINS: readonly Skin[] = [
     knot: "#5A4BB8",
     gloss: "rgba(235,255,246,.8)",
   },
+  {
+    id: "cilek",
+    need: 0,
+    inner: "#FF8D7D",
+    mid: "#FF2B3A",
+    outer: "#B80328",
+    knot: "#B80328",
+    gloss: "rgba(255,225,220,.85)",
+    decor: "strawberry",
+    island: 0,
+  },
 ];
 
 export const DEFAULT_SKIN = SKINS[0]!;
@@ -72,6 +87,11 @@ export function skinById(id: string): Skin {
   return SKINS.find((s) => s.id === id) ?? DEFAULT_SKIN;
 }
 
-export function isUnlocked(skin: Skin, badgeCount: number): boolean {
+export function isUnlocked(
+  skin: Skin,
+  badgeCount: number,
+  isleDone: (world: number) => boolean = () => false,
+): boolean {
+  if (skin.island !== undefined) return isleDone(skin.island);
   return badgeCount >= skin.need;
 }

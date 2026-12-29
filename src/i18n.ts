@@ -8,6 +8,7 @@
  * Bu modül saftır (DOM'a dokunmaz); world ve main güvenle import edebilir.
  */
 
+import type { PartId } from "./game/isles";
 import type { GoalKind, SceneId, Speaker } from "./game/levels";
 
 export type Lang = "tr" | "en";
@@ -20,13 +21,23 @@ const BADGE_IDS = [
 ] as const;
 type BadgeId = (typeof BADGE_IDS)[number];
 
-const SKIN_IDS = ["mercan", "deniz", "lavanta", "altin", "aurora"] as const;
+const SKIN_IDS = ["mercan", "deniz", "lavanta", "altin", "aurora", "cilek"] as const;
 type SkinId = (typeof SKIN_IDS)[number];
 
 type PowerId = "shield" | "magnet" | "slow" | "rocket" | "giant";
 
 interface Strings {
   // hikaye
+  repairIsle: string;
+  seeIsle: string;
+  repairHint: string;
+  repairShort: (n: number) => string;
+  repairDone: string;
+  fixedLabel: string;
+  costLabel: (n: number) => string;
+  partName: Record<PartId, string>;
+  needIsland: (name: string) => string;
+  newCostume: (name: string) => string;
   story: string;
   endless: string;
   map: string;
@@ -133,6 +144,16 @@ interface Strings {
 }
 
 const TR: Strings = {
+  repairIsle: "Adayı onar",
+  seeIsle: "Adaya git",
+  repairHint: "Bir parça seç, yıldızla onar.",
+  repairShort: (n) => `${n} yıldız daha gerekiyor.`,
+  repairDone: "Ada tamamen onarıldı!",
+  fixedLabel: "onarıldı",
+  costLabel: (n) => `${n} yıldız`,
+  partName: { garden: "Bahçe", trees: "Ağaçlar", houses: "Ev", falls: "Şelale", mill: "Değirmen" },
+  needIsland: (name) => `${name} onarılınca`,
+  newCostume: (name) => `Yeni kostüm: ${name}`,
   story: "Hikaye",
   endless: "Sonsuz",
   map: "Harita",
@@ -178,6 +199,11 @@ const TR: Strings = {
       "Hâlâ mı geliyorsunuz? Kapıları sallayayım da görün!",
       "Gümbür, neden bu kadar kızgınsın?",
       "Kızgın değilim! Sadece... boş ver. Geçemezsiniz işte!",
+    ],
+    gardenFixed: [
+      "Bak Tugi, bahçe eskisinden de güzel oldu!",
+      "Adalılar bana çilek kostümü dikmiş! Yakıştı mı?",
+      "...Değirmeni ben de severdim. Yani, umurumda değil!",
     ],
     gardenEnd: [
       "Sabah Bahçesi yine rengârenk! Başardık!",
@@ -303,6 +329,7 @@ const TR: Strings = {
     lavanta: "Lavanta",
     altin: "Altın",
     aurora: "Aurora",
+    cilek: "Çilek",
   },
   months: [
     "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
@@ -313,6 +340,16 @@ const TR: Strings = {
 };
 
 const EN: Strings = {
+  repairIsle: "Fix the island",
+  seeIsle: "Visit the island",
+  repairHint: "Pick a part and fix it with stars.",
+  repairShort: (n) => `You need ${n} more ${n === 1 ? "star" : "stars"}.`,
+  repairDone: "The island is fully restored!",
+  fixedLabel: "fixed",
+  costLabel: (n) => `${n} stars`,
+  partName: { garden: "Garden", trees: "Trees", houses: "House", falls: "Waterfall", mill: "Windmill" },
+  needIsland: (name) => `Restore ${name}`,
+  newCostume: (name) => `New costume: ${name}`,
   story: "Story",
   endless: "Endless",
   map: "Map",
@@ -358,6 +395,11 @@ const EN: Strings = {
       "Still coming? Let's see you pass when I shake the gates!",
       "Rumble, why are you so angry?",
       "I'm not angry! I'm just... never mind. You won't get past!",
+    ],
+    gardenFixed: [
+      "Look, Tugi! The garden is even prettier than before!",
+      "The islanders made me a strawberry costume! Does it suit me?",
+      "...I used to like that windmill. I mean, I don't care!",
     ],
     gardenEnd: [
       "The Morning Garden is full of color again! We did it!",
@@ -483,6 +525,7 @@ const EN: Strings = {
     lavanta: "Lavender",
     altin: "Gold",
     aurora: "Aurora",
+    cilek: "Strawberry",
   },
   months: [
     "January", "February", "March", "April", "May", "June",

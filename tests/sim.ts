@@ -44,6 +44,8 @@ import {
   recordStars,
   sceneFor,
 } from "../src/game/levels";
+import { REPAIRS, canRepairAny, isFixed, isleDone, repair, starBalance } from "../src/game/isles";
+import { ISLE_PARTS } from "../src/render/art";
 import { type Item, ItemField, POWERS } from "../src/game/items";
 import { balloonHitsBarrier } from "../src/game/collision";
 import { createScore, registerPass, resetScore } from "../src/game/scoring";
@@ -1112,6 +1114,45 @@ section("14. Hikaye bölümleri");
   T.ROPE_LEN = keepRope.rope;
   T.K_TAUT = keepRope.k;
   T.C_TAUT = keepRope.c;
+}
+
+// ------------------------------------------------------------- 15. ada onarımı
+
+section("15. Ada onarımı");
+{
+  const st = createStory();
+  check("yıldızsız onarım olmaz", !repair(st, 0, 0) && !canRepairAny(st, 0) && starBalance(st) === 0);
+
+  recordStars(st, 0, 3);
+  check("yıldız yetince açılır", canRepairAny(st, 0) && repair(st, 0, 0) && isFixed(st, 0, 0));
+  check("yıldız harcanır, bölümdeki yıldız kalır", starBalance(st) === 0 && st.stars[0] === 3);
+  check("aynı parça iki kez alınmaz", !repair(st, 0, 0));
+  check("olmayan parça/dünya güvenli", !repair(st, 0, 9) && !repair(st, 4, 0) && !isleDone(st, 4));
+
+  const total = REPAIRS[0]!.reduce((n, r) => n + r.cost, 0);
+  const max = LEVELS_PER_WORLD * HEARTS;
+  check("ada, yıldızların hepsi olmadan bitebilir", total <= max - 4, `${total}/${max}`);
+  check("her bölümde iki yıldız tek başına yetmez", total > LEVELS_PER_WORLD * 2);
+
+  for (let i = 0; i < LEVELS_PER_WORLD; i++) recordStars(st, i, 3);
+  for (let i = 1; i < 5; i++) repair(st, 0, i);
+  check("beş parça = ada tamam", isleDone(st, 0) && starBalance(st) === max - total);
+
+  const back = readStory(JSON.parse(JSON.stringify(st)));
+  check("onarım kaydedilip geri okunuyor", isleDone(back, 0) && starBalance(back) === max - total);
+  const old = readStory({ stars: [3, 3], seen: [] });
+  check("onarımsız eski kayıt bozulmuyor", starBalance(old) === 6 && !isFixed(old, 0, 0));
+  check(
+    "hileli/bozuk kayıtta bakiye eksiye düşmez",
+    starBalance(readStory({ stars: [1], repairs: [255, "x"] })) === 0,
+  );
+
+  const berry = SKINS.find((s) => s.id === "cilek")!;
+  check(
+    "Çilek yalnızca ada bitince açılır",
+    !isUnlocked(berry, BADGES.length) && isUnlocked(berry, 0, (w) => isleDone(st, w)),
+  );
+  check("her onarımın bir çizimi var", REPAIRS.every((r, w) => ISLE_PARTS[w]!.length === r.length));
 }
 
 console.log(

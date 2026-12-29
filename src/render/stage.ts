@@ -2,7 +2,7 @@ import type { Skin } from "../game/skins";
 import { WORLD_W } from "../game/tuning";
 import type { Speaker } from "../game/levels";
 import {
-  type G, ISLANDS, type Sprite, at, cloud, drawSprite, gumbur, makeSprite, mina, rainbow, tugi,
+  type G, ISLANDS, type Sprite, at, cloud, drawIsle, drawSprite, gumbur, makeSprite, mina, rainbow, tugi,
 } from "./art";
 
 /**
@@ -58,25 +58,37 @@ export interface MapView {
   world: number;
   /** Tugi'nin beklediği bölüm (dünya içi sıra) ya da null. */
   here: number | null;
-  /** Adanın ve gökyüzünün renk seviyesi. */
+  /** Gökyüzünün renk seviyesi. */
   vivid: number;
+  /** Adanın onarılan parçaları (bit maskesi). */
+  fixed: number;
 }
 
-let islandSprites: Sprite[] | null = null;
+/** Kapalı dünyaların adası; dünya ilk gösterildiğinde üretilir. */
+const lockedIsles = new Map<number, Sprite>();
 
-export function drawMap(g: G, h: number, v: MapView, skin: Skin, nowMs: number): void {
-  islandSprites ??= ISLANDS.map((draw) =>
-    makeSprite(690, 750, (c) => {
+function lockedIsle(world: number): Sprite {
+  let s = lockedIsles.get(world);
+  if (!s) {
+    s = makeSprite(690, 750, (c) => {
       c.translate(345, 378);
       c.scale(1.5, 1.5);
-      draw(c);
-    }),
-  );
+      ISLANDS[world]!(c);
+    });
+    lockedIsles.set(world, s);
+  }
+  return s;
+}
+
+export function drawMap(g: G, h: number, v: MapView, skin: Skin, nowMs: number): void {
   const open = v.here !== null;
   const w = open ? Math.min(560, h * 0.27) : 880;
   const iy = (open ? 0.3 : 0.5) * h + Math.sin(nowMs / 1300) * 8;
-  drawSprite(g, islandSprites[v.world]!, WORLD_W / 2 - w / 2, iy - w * 0.55, w, v.vivid, 1);
-  if (!open) return;
+  if (!open) {
+    drawSprite(g, lockedIsle(v.world), WORLD_W / 2 - w / 2, iy - w * 0.55, w, v.vivid, 1);
+    return;
+  }
+  at(g, WORLD_W / 2, iy, w / 460, () => drawIsle(g, v.world, v.fixed, nowMs / 1000));
 
   // Yol: beyaz noktalar, son noktadan adaya bağlanır.
   g.lineCap = "round";
@@ -141,5 +153,47 @@ export function drawTalk(g: G, h: number, v: TalkView, skin: Skin, nowMs: number
       mina(g, -270, my, 2.3);
       tugi(g, bx, by, 125 * size("tugi"), skin, { tilt: Math.sin(nowMs / 900) * 0.08, look: v.speaker === "gumbur" ? 0.8 : -0.4 });
     });
+  });
+}
+
+// --------------------------------------------------------------- ada onarımı
+
+export interface IsleView {
+  world: number;
+  fixed: number;
+  /** Yeni onarılan parça. */
+  fresh: { part: number; age: number } | null;
+  /** Bütün parçalar tamam: Mina ve Tugi adaya gelir. */
+  done: boolean;
+  /** Adanın sığacağı boşluk (DB) — arayüzden ölçülür. */
+  top: number;
+  bottom: number;
+}
+
+/** Adanın ekrandaki yeri; kıvılcımlar da aynı dönüşümü kullanır. */
+export function islePlace(v: IsleView): { x: number; y: number; s: number } {
+  const room = v.bottom - v.top;
+  const s = Math.min(2.2, room / 440);
+  return { x: WORLD_W / 2, y: v.top + room / 2 - 25 * s, s };
+}
+
+export function drawIsleScene(g: G, v: IsleView, skin: Skin, nowMs: number): void {
+  const { x, y, s } = islePlace(v);
+  const t = nowMs / 1000;
+  at(g, x, y + Math.sin(t * 0.8) * 7, s, () => {
+    drawIsle(g, v.world, v.fixed, t, v.fresh);
+    if (!v.done) return;
+    const bx = -88 + Math.sin(t * 1.2) * 6;
+    const by = -168 + Math.sin(t * 1.8) * 5;
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 6; i++) {
+      g.strokeStyle = rainbow(i);
+      g.beginPath();
+      g.moveTo(bx, by + 40);
+      g.quadraticCurveTo(bx + 60 + i, by + 90, -5 + 54 * 0.62 + i * 0.6 - 2, -72 - 8 * 0.62);
+      g.stroke();
+    }
+    mina(g, -5, -72, 0.62);
+    tugi(g, bx, by, 33, skin, { mood: "happy", tilt: Math.sin(t * 1.2) * 0.1 });
   });
 }

@@ -21,6 +21,7 @@ import {
   LEVELS_PER_WORLD,
   type Level,
   OPEN_WORLDS,
+  SCENES,
   type Scene,
   currentLevel,
   levelOpen,
@@ -29,6 +30,7 @@ import {
   starsOf,
   worldStars,
 } from "./game/levels";
+import { REPAIRS, canRepairAny, isFixed, isleDone, repair, starBalance } from "./game/isles";
 import type { Score } from "./game/scoring";
 import { SKINS, isUnlocked, skinById } from "./game/skins";
 import { type RopeMode, T, WORLD_W, applyRope } from "./game/tuning";
@@ -75,6 +77,15 @@ const mapSoon = must<HTMLDivElement>("map-soon");
 const mapBack = must<HTMLButtonElement>("map-back");
 const mapPrev = must<HTMLButtonElement>("map-prev");
 const mapNext = must<HTMLButtonElement>("map-next");
+const mapIsle = must<HTMLButtonElement>("map-isle");
+const viewIsle = must<HTMLDivElement>("view-isle");
+const isleBack = must<HTMLButtonElement>("isle-back");
+const isleTitle = must<HTMLHeadingElement>("isle-title");
+const isleStars = must<HTMLParagraphElement>("isle-stars");
+const isleGap = must<HTMLDivElement>("isle-gap");
+const isleNote = must<HTMLParagraphElement>("isle-note");
+const isleParts = must<HTMLDivElement>("isle-parts");
+const lvIsle = must<HTMLButtonElement>("lv-isle");
 const viewLevel = must<HTMLDivElement>("view-level");
 const lvTitle = must<HTMLHeadingElement>("lv-title");
 const lvStars = must<HTMLCanvasElement>("lv-stars");
@@ -217,6 +228,15 @@ function measureStage(): void {
   world.menuStage.bottom = (gap.bottom - top) * k;
 }
 
+function measureIsle(): void {
+  const gap = isleGap.getBoundingClientRect();
+  if (gap.height === 0) return;
+  const top = canvas.getBoundingClientRect().top;
+  const k = WORLD_W / canvas.clientWidth;
+  world.isleView.top = (gap.top - top) * k;
+  world.isleView.bottom = (gap.bottom - top) * k;
+}
+
 /** Karakterler konuşma kutusunun hemen üstünde durur. */
 function measureTalk(): void {
   const box = talkBox.getBoundingClientRect();
@@ -231,6 +251,7 @@ const loop = createLoop(
     syncSize();
     if (world.phase === "menu") measureStage();
     else if (world.phase === "talk") measureTalk();
+    else if (world.phase === "isle") measureIsle();
     if (scale > 0) world.render(g!, alpha, now, scale);
   },
 );
@@ -272,7 +293,7 @@ function showToast(message: string): void {
 
 // -------------------------------------------------------------------- ekranlar
 
-type View = "map" | "level" | "talk" | "main" | "badges" | "stats" | "settings";
+type View = "map" | "isle" | "level" | "talk" | "main" | "badges" | "stats" | "settings";
 
 /** view-main üzerindeki geçerli ekranı dile göre yeniden boyar (dil değişince). */
 let repaint: () => void = () => {};
@@ -281,8 +302,9 @@ function showView(v: View): void {
   viewMain.hidden = v !== "main";
   // Ana menü sahnenin üstünde açık durur; diğer her ekran karartılmış kart olur.
   overlay.classList.toggle("overlay--menu", v === "main" && world.phase === "menu");
-  overlay.classList.toggle("overlay--clear", v === "map" || v === "talk");
+  overlay.classList.toggle("overlay--clear", v === "map" || v === "isle" || v === "talk");
   viewMap.hidden = v !== "map";
+  viewIsle.hidden = v !== "isle";
   viewLevel.hidden = v !== "level";
   viewTalk.hidden = v !== "talk";
   viewBadges.hidden = v !== "badges";
@@ -473,6 +495,7 @@ function paintMap(): void {
     world: shownWorld,
     here: open ? here - shownWorld * LEVELS_PER_WORLD : null,
     vivid: open ? 0.4 + (0.6 * got) / max : 0.35,
+    fixed: state.story.repairs[shownWorld] ?? 0,
   };
 
   mapBack.textContent = t().menu;
@@ -484,6 +507,10 @@ function paintMap(): void {
   mapNext.setAttribute("aria-label", t().nextWorld);
   mapSoon.hidden = open;
   mapSoon.textContent = t().soonText;
+  mapIsle.hidden = !open;
+  mapIsle.textContent = isleDone(state.story, shownWorld) ? t().seeIsle : t().repairIsle;
+  // Yıldız yetiyorsa altın renkte ve hareketli: gidilecek yer belli olsun.
+  mapIsle.classList.toggle("is-ready", open && canRepairAny(state.story, shownWorld));
   mapNodes.replaceChildren();
   if (!open) return;
 
@@ -519,6 +546,101 @@ function paintMap(): void {
     });
     mapNodes.append(node);
   });
+}
+
+/** Ada onarım ekranı. */
+function openIsle(w: number): void {
+  if (isleDone(state.story, w) && isleScenePending(w)) {
+    // Son onarımdan sonra sahne gelmeden çıkılmış: hediye kaçmasın.
+    finishIsle(w);
+    return;
+  }
+  world.enterScene("isle");
+  shownWorld = w;
+  overlay.hidden = false;
+  pauseBtn.hidden = true;
+  clearToasts();
+  world.isleView.world = w;
+  world.isleView.fixed = state.story.repairs[w] ?? 0;
+  world.isleView.fresh = null;
+  world.isleView.done = isleDone(state.story, w);
+  let note = world.isleView.done ? t().repairDone : t().repairHint;
+  let busy = false;
+
+  const paint = (): void => {
+    const have = starBalance(state.story);
+    const parts = REPAIRS[w]!;
+    const count = parts.filter((_, i) => isFixed(state.story, w, i)).length;
+    world.mapView.world = w;
+    world.mapView.vivid = 0.4 + (0.6 * count) / parts.length;
+
+    isleBack.textContent = t().map;
+    isleTitle.textContent = bandName(w);
+    isleStars.textContent = `★ ${have}`;
+    isleNote.textContent = note;
+    isleParts.replaceChildren();
+    parts.forEach((r, i) => {
+      const done = isFixed(state.story, w, i);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `part ${done ? "is-done" : r.cost <= have ? "is-ready" : "is-short"}`;
+      const name = t().partName[r.id];
+      btn.innerHTML = `<b>${escapeHtml(name)}</b><span>${done ? "✓" : `★ ${r.cost}`}</span>`;
+      btn.setAttribute("aria-label", `${name}, ${done ? t().fixedLabel : t().costLabel(r.cost)}`);
+      btn.disabled = done;
+      btn.addEventListener("click", () => {
+        audio.unlock();
+        if (busy) return;
+        const lacking = r.cost - starBalance(state.story);
+        if (!repair(state.story, w, i)) {
+          audio.click();
+          note = t().repairShort(lacking);
+          paint();
+          return;
+        }
+        save(state);
+        const all = isleDone(state.story, w);
+        note = all ? t().repairDone : `${name} ${t().fixedLabel}!`;
+        world.celebrateRepair(i, all);
+        paint();
+        if (all) {
+          busy = true;
+          window.setTimeout(() => {
+            // Bu arada haritaya dönüldüyse sahne, adaya tekrar girince oynar.
+            if (world.phase === "isle" && isleScenePending(w)) finishIsle(w);
+          }, 2600);
+        }
+      });
+      isleParts.append(btn);
+    });
+  };
+  showView("isle");
+  repaint = paint;
+  paint();
+}
+
+function isleScenePending(w: number): boolean {
+  return w === 0 && !state.story.seen.includes("gardenFixed");
+}
+
+/** Ada bitti: kısa sahne, sonra kostüm hediyesi. */
+function finishIsle(w: number): void {
+  const gift = SKINS.find((s) => s.island === w);
+  const show = (): void => {
+    if (gift) {
+      state.skin = gift.id;
+      world.skin = gift;
+      save(state);
+    }
+    openIsle(w);
+    if (gift) showToast(t().newCostume(skinName(gift.id)));
+  };
+  const scene = SCENES.find((s) => s.id === "gardenFixed");
+  if (scene) {
+    // Kostüm sahnede üstünde olsun: metin ondan söz ediyor.
+    if (gift) world.skin = gift;
+    showTalk(scene, show);
+  } else show();
 }
 
 /** Üç yıldızı tuvale çizer; ortadaki hafif büyük ve yukarıdadır. */
@@ -572,6 +694,12 @@ function showLevel(level: Level, result: number | null = null): void {
       audio.click();
       if (won) afterWin(level);
       else void replay(level, result !== null);
+    };
+    lvIsle.hidden = !(won && canRepairAny(state.story, level.world));
+    lvIsle.textContent = t().repairIsle;
+    lvIsle.onclick = () => {
+      audio.click();
+      openIsle(level.world);
     };
     lvRetry.hidden = !won;
     lvRetry.textContent = t().retry;
@@ -667,6 +795,15 @@ ovEndless.addEventListener("click", () => {
   audio.unlock();
   audio.click();
   startRun("endless");
+});
+mapIsle.addEventListener("click", () => {
+  audio.unlock();
+  audio.click();
+  openIsle(shownWorld);
+});
+isleBack.addEventListener("click", () => {
+  audio.click();
+  openMap(world.isleView.world);
 });
 mapBack.addEventListener("click", () => {
   audio.click();
@@ -853,7 +990,7 @@ function renderSkins(): void {
   skinList.replaceChildren();
 
   for (const skin of SKINS) {
-    const open = isUnlocked(skin, unlocked.size);
+    const open = isUnlocked(skin, unlocked.size, (w) => isleDone(state.story, w));
     const cell = document.createElement("button");
     cell.type = "button";
     cell.className = "skin-cell";
@@ -862,7 +999,7 @@ function renderSkins(): void {
     cell.innerHTML =
       `<canvas class="skin-cell__ball" width="128" height="144" aria-hidden="true"></canvas>` +
       `<span class="skin-cell__name">${escapeHtml(skinName(skin.id))}</span>` +
-      `<span class="skin-cell__req">${open ? t().open : t().needBadges(skin.need)}</span>`;
+      `<span class="skin-cell__req">${open ? t().open : skin.island !== undefined ? t().needIsland(bandName(skin.island)) : t().needBadges(skin.need)}</span>`;
 
     const face = cell.querySelector("canvas")?.getContext("2d");
     if (face) tugi(face, 64, 64, 52, skin);

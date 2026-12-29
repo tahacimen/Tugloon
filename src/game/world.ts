@@ -1,13 +1,15 @@
 import type { Input } from "../core/input";
 import { createRng } from "../core/rng";
 import { bandName, powerName, t } from "../i18n";
-import { GATE_COLORS, rainbow } from "../render/art";
+import { GATE_COLORS, ISLE_PARTS, rainbow } from "../render/art";
 import { BAND_GATES, bandIndex, mixBands } from "../render/bands";
 import { drawBalloon, drawBarrier, drawItem, drawPowerAura, drawRope } from "../render/entities";
 import { type HudState, type Shout, drawHud, drawShouts } from "../render/hud";
 import { Parallax } from "../render/parallax";
 import { Particles } from "../render/particles";
-import { type MapView, type TalkView, drawMap, drawMenuStage, drawTalk } from "../render/stage";
+import {
+  type IsleView, type MapView, type TalkView, drawIsleScene, drawMap, drawMenuStage, drawTalk, islePlace,
+} from "../render/stage";
 import type { Audio } from "../platform/audio";
 import type { Haptics } from "../platform/haptics";
 import {
@@ -38,7 +40,7 @@ import { type Score, createScore, registerPass, registerSmash, resetScore } from
 import { DEFAULT_SKIN, type Skin } from "./skins";
 import { ENDLESS, T, WORLD_W, comboMultiplier } from "./tuning";
 
-export type Phase = "menu" | "map" | "talk" | "play" | "paused" | "dead" | "won";
+export type Phase = "menu" | "map" | "talk" | "isle" | "play" | "paused" | "dead" | "won";
 export type DeathCause = "barrier" | "wall";
 export type Mode = "endless" | "daily" | "story";
 
@@ -82,7 +84,8 @@ export class World {
   /** Güçle kırılan kapı sayısı. */
   smashes = 0;
   /** Harita ve konuşma sahnelerinin çizim bilgisi — arayüz doldurur. */
-  mapView: MapView = { world: 0, here: null, vivid: 1 };
+  mapView: MapView = { world: 0, here: null, vivid: 1, fixed: 0 };
+  isleView: IsleView = { world: 0, fixed: 0, fresh: null, done: false, top: 300, bottom: 1100 };
   talkView: TalkView = { speaker: "mina", happy: false, bottom: 1400 };
 
   private balloon: Balloon = createBalloon();
@@ -180,10 +183,24 @@ export class World {
     this.items.clear();
   }
 
-  /** Oynanmayan sahneler: harita ve konuşma. */
-  enterScene(phase: "map" | "talk"): void {
-    if (this.phase !== "map" && this.phase !== "talk") this.enterMenu();
+  /** Oynanmayan sahneler: harita, konuşma, ada. */
+  enterScene(phase: "map" | "talk" | "isle"): void {
+    if (this.phase !== "map" && this.phase !== "talk" && this.phase !== "isle") this.enterMenu();
     this.phase = phase;
+  }
+
+  /** Ada ekranında bir parça onarıldı: parça belirir, kıvılcım ve hafif sarsıntı. */
+  celebrateRepair(part: number, done: boolean): void {
+    const v = this.isleView;
+    v.fixed |= 1 << part;
+    v.fresh = { part, age: 0 };
+    v.done = done;
+    const { x, y, s } = islePlace(v);
+    const [px, py] = ISLE_PARTS[v.world]![part]!.at;
+    for (let i = 0; i < 6; i++) this.particles.pop(x + px * s, y + py * s, rainbow(i), done ? 12 : 6);
+    this.shake = 0.5;
+    this.audio.win();
+    this.haptics.fire("heavy");
   }
 
   start(opts: StartOptions): void {
@@ -325,7 +342,11 @@ export class World {
       // menü, harita, konuşma
       confine(this.balloon);
       this.parallax.step(dt, T.SPEED_START * 0.35, this.worldH, 0);
-      this.emitTrail(dt);
+      if (this.phase === "isle") {
+        if (this.isleView.fresh) this.isleView.fresh.age += dt;
+      } else {
+        this.emitTrail(dt);
+      }
       return;
     }
 
@@ -666,7 +687,7 @@ export class World {
    *   DPR bu değerin içinde gelmelidir — ayrıca uygulanmaz.
    */
   render(g: CanvasRenderingContext2D, alpha: number, nowMs: number, scale: number): void {
-    const onMap = this.phase === "map";
+    const onMap = this.phase === "map" || this.phase === "isle";
     const band = mixBands(onMap ? this.mapView.world : this.bandMix);
     const h = this.worldH;
 
@@ -688,6 +709,13 @@ export class World {
     if (this.phase === "menu") {
       this.particles.draw(g);
       drawMenuStage(g, this.menuStage.top, this.menuStage.bottom, this.skin, nowMs);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      return;
+    }
+
+    if (this.phase === "isle") {
+      drawIsleScene(g, this.isleView, this.skin, nowMs);
+      this.particles.draw(g);
       g.setTransform(1, 0, 0, 1, 0, 0);
       return;
     }

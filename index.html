@@ -78,8 +78,23 @@
           <button id="map-next" class="icon-btn map__nav map__nav--next" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5 16 12l-7.5 7.5" /></svg>
           </button>
+          <button id="map-isle" class="btn map__isle" type="button"></button>
           <div id="map-nodes"></div>
           <div id="map-soon" class="map__soon" hidden></div>
+        </div>
+
+        <!-- ada onarımı: ada canvas'ta, parça düğmeleri burada -->
+        <div id="view-isle" class="isle" hidden>
+          <div class="map__head isle__head">
+            <button id="isle-back" class="btn map__back" type="button"></button>
+            <h2 id="isle-title" class="map__title"></h2>
+            <p id="isle-stars" class="map__stars"></p>
+          </div>
+          <div id="isle-gap" class="isle__gap" aria-hidden="true"></div>
+          <div class="isle__sheet">
+            <p id="isle-note" class="isle__note" role="status"></p>
+            <div id="isle-parts" class="isle__parts"></div>
+          </div>
         </div>
 
         <!-- bölüm kartı: hem başlamadan önce hem sonuçta -->
@@ -93,6 +108,7 @@
           <p id="lv-note"></p>
           <div class="actions">
             <button id="lv-primary" class="btn btn--primary" type="button"></button>
+            <button id="lv-isle" class="btn btn--gold" type="button" hidden></button>
             <button id="lv-retry" class="btn" type="button"></button>
             <button id="lv-map" class="btn btn--ghost" type="button"></button>
           </div>

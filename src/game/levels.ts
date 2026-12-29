@@ -83,19 +83,23 @@ export interface StoryProgress {
   stars: number[];
   /** Görülen konuşma sahneleri. */
   seen: string[];
+  /** Dünya başına onarılan parçalar (bit maskesi, isles.ts). */
+  repairs: number[];
 }
 
 export function createStory(): StoryProgress {
-  return { stars: [], seen: [] };
+  return { stars: [], seen: [], repairs: [] };
 }
 
 /** Kayıttan gelen veriyi doğrular; bozuk değerler oyunu kilitlemesin. */
 export function readStory(raw: unknown): StoryProgress {
   const p = (raw ?? {}) as Partial<Record<keyof StoryProgress, unknown>>;
   const stars = Array.isArray(p.stars) ? p.stars : [];
+  const repairs = Array.isArray(p.repairs) ? p.repairs : [];
   return {
     stars: Array.from(stars, (n) => (typeof n === "number" && n > 0 ? Math.min(HEARTS, Math.floor(n)) : 0)),
     seen: Array.isArray(p.seen) ? p.seen.filter((s): s is string => typeof s === "string") : [],
+    repairs: Array.from(repairs, (n) => (typeof n === "number" && n > 0 ? Math.floor(n) & 31 : 0)),
   };
 }
 
@@ -140,13 +144,15 @@ export interface Scene {
   happy?: boolean;
 }
 
-export type SceneId = "start" | "shield" | "taunt" | "giant" | "gardenEnd";
+export type SceneId = "start" | "shield" | "taunt" | "giant" | "gardenEnd" | "gardenFixed";
 
 export const SCENES: readonly Scene[] = [
   { id: "start", before: 0, speakers: ["mina", "gumbur", "tugi", "mina"] },
   { id: "shield", before: 2, speakers: ["tugi", "mina"] },
   { id: "giant", before: 4, speakers: ["mina", "tugi"] },
   { id: "taunt", before: 9, speakers: ["gumbur", "tugi", "gumbur"] },
+  // Bölüme bağlı değil: ada tamamen onarılınca oynar.
+  { id: "gardenFixed", speakers: ["mina", "tugi", "gumbur"] },
   { id: "gardenEnd", after: 11, speakers: ["mina", "gumbur", "tugi", "mina"] },
 ];
 

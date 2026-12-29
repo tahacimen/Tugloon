@@ -181,8 +181,19 @@ export function tugi(g: G, x: number, y: number, r: number, skin: Skin, pose: Po
     body();
     g.clip();
     stroke(g, -4, -6, 48, 0.1, 1.5, "#ffffff40", 5);
+    if (skin.decor === "strawberry") {
+      for (const [a, b] of [[-36, 2], [-24, 27], [-8, 39], [10, 39], [25, 27], [38, 4], [0, 31]] as const) {
+        oval(g, a, b, 2.6, 4.4, "#ffe36b");
+      }
+    }
     box(g, -60, -34, 120, 9, 0, "#7a3a12");
     g.restore();
+    if (skin.decor === "strawberry") {
+      for (let i = -2; i < 3; i++) {
+        poly(g, i % 2 ? "#27a844" : "#46d162", i * 7 - 7, -53, i * 7 + 7, -53, i * 14, -40 + Math.abs(i) * 2);
+      }
+      box(g, -3, -66, 6, 16, 3, "#27a844");
+    }
 
     oval(g, -25, -36, 8, 12, skin.gloss, 0.75);
     for (const s of [-1, 1]) {
@@ -474,7 +485,7 @@ const house = (g: G, x: number, y: number, s: number, wall: string, roof: string
     oval(g, 20, -32, 7, 8, "#fff3a0");
   });
 
-const mill = (g: G, x: number, y: number, s: number): void =>
+const mill = (g: G, x: number, y: number, s: number, turn = 0.4): void =>
   at(g, x, y, s, () => {
     poly(g, "#e8d4ff", -34, 0, -22, -104, 22, -104, 34, 0);
     poly(g, "#b795e8", 6, 0, 4, -104, 22, -104, 34, 0);
@@ -484,7 +495,7 @@ const mill = (g: G, x: number, y: number, s: number): void =>
     oval(g, -6, -68, 9, 9, "#fff3a0");
     g.save();
     g.translate(0, -108);
-    g.rotate(0.4);
+    g.rotate(turn);
     for (let i = 0; i < 4; i++) {
       g.rotate(Math.PI / 2);
       box(g, -3, 0, 6, 72, 2, "#8a4a1c");
@@ -501,17 +512,110 @@ const flower = (g: G, x: number, y: number, c: string): void => {
   oval(g, x, y, 4.5, 4.5, "#ffd92e");
 };
 
+/**
+ * Onarılabilen adaların parçaları; sıra isles.ts'teki REPAIRS ile aynıdır.
+ * t = saniye: onarılmış parçalar canlıdır (değirmen döner, su akar).
+ */
+export interface IslePart {
+  /** Çizim sırası: küçük olan arkada. */
+  z: number;
+  /** Onarılınca yerden büyüyerek mi gelir (true), renklenerek mi (false)? */
+  grows: boolean;
+  /** Kutlama kıvılcımlarının çıkacağı yer. */
+  at: readonly [number, number];
+  draw(g: G, t: number): void;
+}
+
+export const ISLE_PARTS: ReadonlyArray<readonly IslePart[]> = [
+  [
+    {
+      z: 1, grows: false, at: [0, 0],
+      draw: (g) => {
+        rock(g, "#7bea55", "#28b04b");
+        [-170, -100, 0, 95, 170].forEach((x, i) => flower(g, x, 12 + (i % 2) * 8, rainbow(i)));
+      },
+    },
+    {
+      z: 2, grows: true, at: [-140, -70],
+      draw: (g) => {
+        tree(g, -140, -4, 1.15);
+        tree(g, 138, 0, 1);
+      },
+    },
+    {
+      z: 3, grows: true, at: [-62, -50],
+      draw: (g) => house(g, -62, 2, 1, "#fff3dc", "#ff7a2b"),
+    },
+    {
+      z: 5, grows: false, at: [93, 90],
+      draw: (g, t) => {
+        // Çimenin ön kenarından kayanın önüne dökülür.
+        oval(g, 93, 27, 34, 9, "#8cf1ff");
+        box(g, 68, 26, 50, 152, 22, lin(g, 0, 26, 0, 178, "#8cf1ff", "#2fb4ff"));
+        for (let i = 0; i < 3; i++) {
+          box(g, 76 + i * 14, 40 + ((t * 60 + i * 31) % 84), 5, 34, 3, "#fffc");
+        }
+        for (let i = 0; i < 4; i++) {
+          oval(g, 66 + i * 18, 176 + Math.sin(t * 5 + i * 2) * 3, 13, 10, "#fff");
+        }
+      },
+    },
+    {
+      z: 4, grows: true, at: [44, -110],
+      draw: (g, t) => mill(g, 40, 2, 1.05, 0.4 + t * 0.7),
+    },
+  ],
+];
+
+const zOrder = (parts: readonly IslePart[]): IslePart[] => [...parts].sort((a, b) => a.z - b.z);
+
+let grayParts: HTMLCanvasElement[][] | null = null;
+
+/**
+ * Onarım durumuna göre ada: yapılmamış parçalar gri, yapılmışlar renkli ve canlı.
+ * @param fresh Yeni onarılan parça ve onarımdan beri geçen süre (s).
+ */
+export function drawIsle(
+  g: G, world: number, fixed: number, t: number, fresh: { part: number; age: number } | null = null,
+): void {
+  // Ölçek 1.5: onarım ekranında büyütülünce bulanıklaşmasın.
+  grayParts ??= ISLE_PARTS.map((parts) =>
+    parts.map((p) =>
+      makeGray(690, 750, (c) => {
+        c.translate(345, 378);
+        c.scale(1.5, 1.5);
+        p.draw(c, 0);
+      }),
+    ),
+  );
+  const parts = ISLE_PARTS[world]!;
+  for (const p of zOrder(parts)) {
+    const i = parts.indexOf(p);
+    const age = fresh?.part === i ? fresh.age : Infinity;
+    if (!(fixed & (1 << i)) || age < 0.5) g.drawImage(grayParts[world]![i]!, -230, -252, 460, 500);
+    if (!(fixed & (1 << i))) continue;
+    if (age > 1.2) {
+      p.draw(g, t);
+    } else if (p.grows) {
+      // Yerden esneyerek büyür.
+      const k = 1 - Math.exp(-age * 6) * Math.cos(age * 11);
+      g.save();
+      g.scale(1, Math.max(0.01, k));
+      p.draw(g, t);
+      g.restore();
+    } else {
+      g.globalAlpha = Math.min(1, age * 2);
+      p.draw(g, t);
+      g.globalAlpha = 1;
+    }
+  }
+}
+
 /** Bant başına bir ada. Sıra BANDS ile aynıdır. Merkez (0,0), kutu ±230 × -250..245. */
 export const ISLANDS: ReadonlyArray<(g: G) => void> = [
   // Sabah Bahçesi
   (g) => {
-    box(g, 70, 14, 46, 150, 23, lin(g, 0, 14, 0, 164, "#8cf1ff", "#2fb4ffcc"));
-    rock(g, "#7bea55", "#28b04b");
-    tree(g, -140, -4, 1.15);
-    house(g, -62, 2, 1, "#fff3dc", "#ff7a2b");
-    mill(g, 40, 2, 1.05);
-    tree(g, 138, 0, 1);
-    [-170, -100, 0, 95, 170].forEach((x, i) => flower(g, x, 12 + (i % 2) * 8, rainbow(i)));
+    for (const p of zOrder(ISLE_PARTS[0]!)) p.draw(g, 0);
   },
   // Altın Çarşı
   (g) => {
@@ -592,19 +696,18 @@ export interface Sprite {
   gray: HTMLCanvasElement;
 }
 
-/** Karmaşık çizimleri bir kez belleğe alır; oyun döngüsünde sadece drawImage kalır. */
-export function makeSprite(w: number, h: number, draw: (g: G) => void): Sprite {
-  const make = (): [HTMLCanvasElement, G] => {
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext("2d", { willReadFrequently: true });
-    if (!ctx) throw new Error("Canvas 2D bağlamı alınamadı.");
-    return [c, ctx];
-  };
-  const [color, cg] = make();
-  draw(cg);
-  const img = cg.getImageData(0, 0, w, h);
+function offscreen(w: number, h: number): [HTMLCanvasElement, G] {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("Canvas 2D bağlamı alınamadı.");
+  return [c, ctx];
+}
+
+/** Çizimi solgun renge çevirir (yerinde). */
+function drain(g: G, w: number, h: number): void {
+  const img = g.getImageData(0, 0, w, h);
   const p = img.data;
   for (let i = 0; i < p.length; i += 4) {
     const l = p[i]! * 0.35 + p[i + 1]! * 0.5 + p[i + 2]! * 0.15;
@@ -612,9 +715,21 @@ export function makeSprite(w: number, h: number, draw: (g: G) => void): Sprite {
     p[i + 1] = l * 0.74 + 50;
     p[i + 2] = l * 0.76 + 68;
   }
-  const [gray, gg] = make();
-  gg.putImageData(img, 0, 0);
-  return { color, gray };
+  g.putImageData(img, 0, 0);
+}
+
+function makeGray(w: number, h: number, draw: (g: G) => void): HTMLCanvasElement {
+  const [c, g] = offscreen(w, h);
+  draw(g);
+  drain(g, w, h);
+  return c;
+}
+
+/** Karmaşık çizimleri bir kez belleğe alır; oyun döngüsünde sadece drawImage kalır. */
+export function makeSprite(w: number, h: number, draw: (g: G) => void): Sprite {
+  const [color, g] = offscreen(w, h);
+  draw(g);
+  return { color, gray: makeGray(w, h, draw) };
 }
 
 export function drawSprite(g: G, s: Sprite, x: number, y: number, w: number, vivid: number, alpha: number): void {
