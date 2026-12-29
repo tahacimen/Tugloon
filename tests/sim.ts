@@ -997,7 +997,7 @@ section("13. Damlalar ve güçler");
   {
     const pull = (magnet: boolean): number => {
       const field = new ItemField();
-      const drop: Item = { x: 300, y: 0, power: null, gold: false, color: 0, gate: null };
+      const drop: Item = { x: 300, y: 0, power: null, gold: false, color: 0, gate: null, off: 0 };
       field.list.push(drop);
       let got = 0;
       for (let i = 0; i < 480; i++) field.advance(4, T.FIXED_DT, 600, 900, T.REACH, magnet, WORLD_H, () => got++);
@@ -1033,20 +1033,21 @@ section("14. Hikaye bölümleri");
   const noop = (): void => {};
   const stub = new Proxy({}, { get: () => noop }) as never;
 
-  interface Result { stars: number; time: number; progress: number; badges: number }
+  interface Result { stars: number; time: number; progress: number; badges: number; rate: number }
 
   /**
    * slip: parmak kayması (DB, ±). Hata tohumlu, tekrarlanabilir.
    * heed: rüzgârın ne kadarını dengeliyor (1 = tam, 0 = rüzgârı hiç umursamıyor).
    */
-  const play = (level: Level, slip: number, seed = 1, heed = 1, maxSec = 180): Result => {
+  // chase: kapının ortasını değil sıradaki damlayı kovalar.
+  const play = (level: Level, slip: number, seed = 1, heed = 1, maxSec = 180, chase = false): Result => {
     const p = { handleX: WORLD_W / 2, held: true };
     const input = {
       get handleX() { return p.handleX; },
       get held() { return p.held; },
       consumeTap: () => false, release: noop, dispose: noop,
     } as never;
-    const out: Result = { stars: 0, time: 0, progress: 0, badges: 0 };
+    const out: Result = { stars: 0, time: 0, progress: 0, badges: 0, rate: 0 };
     const w = new World(
       input, stub, stub,
       { onDeath: noop, onBadges: () => out.badges++, onWin: (_l, s) => { out.stars = s; } },
@@ -1072,6 +1073,13 @@ section("14. Hikaye bölümleri");
       } else if (n && lamp && lamp.y > n.y) {
         aim = lamp.x;
       }
+      if (chase) {
+        // Damlayı kenarından yakalamak yeter; tam üstüne gitmez.
+        const next = w.items.list
+          .filter((it) => it.y < w.balloonY - 20 && it.y > w.balloonY - 330)
+          .sort((a, b) => b.y - a.y)[0];
+        if (next) aim = next.x - next.off * (next.gate ? 0.45 : 0.25);
+      }
       let want = aim + miss;
       // Şimşek ve kuştan en yakın yana kaçar; rüzgârı umursamayan bunları da umursamaz.
       const z = w.nextHazard;
@@ -1089,6 +1097,7 @@ section("14. Hikaye bölümleri");
     }
     out.time = i * T.FIXED_DT;
     out.progress = w.progress;
+    out.rate = w.drops / Math.max(1, w.score.passed * 4);
     return out;
   };
 
@@ -1112,6 +1121,28 @@ section("14. Hikaye bölümleri");
   });
   check("dikkatsiz oyuncu her bölümü geçebiliyor", rates.every((n) => n >= 2), rates.map((n) => `${n}/8`).join(" "));
   check("ilk bölümler dikkatsize de kolay", rates[0]! === 8 && rates[1]! >= 7);
+
+  // Damla zorluğu: kolayda düz giden de toplar, zorda peşinden gitmek gerekir.
+  {
+    const base = LEVELS[1]!;
+    const run = (hard: number, chase: boolean): Result[] =>
+      [1, 2, 3, 4, 5, 6].map((s) =>
+        play({ ...base, goal: "gates", count: 60, hard, seed: 900 + s }, 0, s, 1, 180, chase),
+      );
+    const mean = (r: Result[]): number => r.reduce((n, x) => n + x.rate, 0) / r.length;
+    const easy = mean(run(0, false));
+    const lazy = mean(run(1, false));
+    const keen = run(1, true);
+    check(
+      "zor damlalar peşinden gideni ödüllendiriyor",
+      keen.every((r) => r.stars > 0) && mean(keen) > lazy + 0.2 && lazy < easy - 0.15,
+      `kolay düz %${(easy * 100).toFixed(0)}, zor düz %${(lazy * 100).toFixed(0)}, zor kovalayan %${(mean(keen) * 100).toFixed(0)}`,
+    );
+    const lost = LEVELS.filter((l) => play(l, 0, 1, 1, 180, true).stars === 0).map((l) => l.index + 1);
+    check("damla kovalayan da her bölümü bitirebiliyor", lost.length === 0, lost.join(", "));
+    const same = LEVELS.filter((l) => play(l, 0, 1, 1, 180, true).stars === HEARTS).length;
+    check("kovalamak üç yıldıza engel değil", same >= LEVELS.length * 0.8, `${same}/${LEVELS.length} bölüm`);
+  }
 
   const times = LEVELS.map((l) => play(l, 30).time);
   check(
@@ -1237,11 +1268,11 @@ section("14. Hikaye bölümleri");
     for (let i = 0; i < 120 * 120; i++) {
       field.advance(T.FIXED_DT, 0, by, WORLD_H);
       gi.populate(field.list);
-      hz.populate(field.list, (h) => gi.steerGold(h.y, h.x, h.side));
+      hz.populate(field.list, (h) => gi.steer(h.y, h.x, h.side));
       gi.advance(field.pace.speed(0) * T.FIXED_DT, T.FIXED_DT, -9999, 0, 1, false, WORLD_H, noop);
       for (const it of gi.list) {
-        if (!it.gold) continue;
-        const h = hz.list.find((z) => Math.abs(z.y - it.y) < 60);
+        if (it.gate || it.power) continue;
+        const h = hz.list.find((z) => Math.abs(z.y - it.y) < T.SPACING * 0.3);
         if (h) trap = Math.min(trap, Math.abs(h.x - it.x) - hazardReach(h.kind));
       }
       const struck = hz.step(field.pace.speed(0) * T.FIXED_DT, T.FIXED_DT, field.pace.speed(0), by, WORLD_H);
@@ -1259,7 +1290,7 @@ section("14. Hikaye bölümleri");
     }
     check("şimşek kapı hizasında düşmüyor", n > 20 && near > 200, `en yakın kapı ${near.toFixed(0)} DB`);
     check("şimşek en az 1 s önceden belli", warn >= 1, `${warn.toFixed(2)} s`);
-    check("altın damla tuzak değil", trap > 20 && trap < Infinity, `en az ${trap.toFixed(0)} DB pay`);
+    check("şimşek ve kuşun yolunda damla yok", trap > 20 && trap < Infinity, `en az ${trap.toFixed(0)} DB pay`);
     check("tehlikenin yanında hep yer var", room > 250, `${room.toFixed(0)} DB`);
   }
 

@@ -36,6 +36,8 @@ export interface Level {
   /** Kaç kapıda bir şimşek / kuş; 0 = yok. */
   bolts: number;
   birds: number;
+  /** Damla yerleşiminin zorluğu (0–1). */
+  hard: number;
 }
 
 export const LEVELS_PER_WORLD = 12;
@@ -128,6 +130,10 @@ const PALACE: readonly Row[] = [
   ["gates", 36, 460, 354, 280, 0, plan(2, 3, "lantern", "shield", "giant", "slow"), { wind: 100, dark: 520, bolts: 5, birds: 4 }],
 ];
 
+/** Damla zorluğunun dünya başındaki değeri; dünya boyunca HARD_RISE kadar artar. */
+const HARD_START = [0, 0.3, 0.35, 0.45, 0.5];
+const HARD_RISE = 0.5;
+
 const WORLDS: ReadonlyArray<readonly Row[]> = [GARDEN, BAZAAR, VALLEY, HARBOR, PALACE];
 
 export const LEVELS: readonly Level[] = WORLDS.flatMap((rows, world) =>
@@ -143,6 +149,8 @@ export const LEVELS: readonly Level[] = WORLDS.flatMap((rows, world) =>
     bolts: 0,
     birds: 0,
     ...extra,
+    // İlk iki bölüm düz: önce yolu öğretir.
+    hard: world === 0 && i < 2 ? 0 : HARD_START[world]! + (HARD_RISE * i) / (LEVELS_PER_WORLD - 1),
     pace: {
       // Bölüm içinde çok hafif hızlanma: sona doğru heyecan artsın.
       speed: (passed) => Math.min(speed + passed * 2, speed + 60),

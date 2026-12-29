@@ -163,8 +163,19 @@ export const T = {
   GOLD_EVERY: 3,
   GOLD_OFF_MIN: 110,
   GOLD_OFF_MAX: 165,
-  /** Şimşek/kuş varsa altının ondan uzaklığı (DB). */
+  /** Zorluk 1 iken altının fazladan uzaklığı (DB). */
+  GOLD_OFF_HARD: 60,
+  /** Şimşek/kuş varsa altının ve sıradan damlanın ondan uzaklığı (DB). */
   GOLD_CLEAR: 240,
+  DROP_CLEAR: 190,
+  /** Kıvrılan dizinin düz yoldan sapması (DB): zorluk 0 → 1. */
+  CURVE_MIN: 115,
+  CURVE_MAX: 185,
+  /** Kapı kenarındaki damlanın direğe uzaklığı (DB). */
+  RIM_CLEAR: 66,
+  /** Sonsuz modda zorluk bu kapıda başlar, bu kapıda en yükseğe çıkar. */
+  HARD_FROM: 4,
+  HARD_FULL: 45,
   /** İlk güç kaçıncı kapıdan önce çıkar, sonra kaç kapıda bir (en az / en çok). */
   POWER_FIRST: 4,
   POWER_EVERY_MIN: 8,
@@ -284,6 +295,11 @@ export function gapWidth(passed: number): number {
 /** Geçilen bariyer sayısına göre kayma hızı (DB/s). */
 export function scrollSpeed(passed: number): number {
   return Math.min(T.SPEED_START + T.SPEED_STEP * passed, T.SPEED_MAX);
+}
+
+/** Damla yerleşiminin zorluğu (0–1), sonsuz mod: kaçıncı kapı olduğuna göre. */
+export function dropHardness(gate: number): number {
+  return Math.max(0, Math.min(1, (gate - T.HARD_FROM) / (T.HARD_FULL - T.HARD_FROM)));
 }
 
 /** Combo sayısına karşılık gelen puan çarpanı (combo yoksa 1). */

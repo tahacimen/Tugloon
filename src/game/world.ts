@@ -254,7 +254,7 @@ export class World {
     this.rng.reseed(opts.seed);
     this.resetRun();
     if (this.level) {
-      this.items.reset(opts.seed, this.level.powers);
+      this.items.reset(opts.seed, this.level.powers, this.level.hard);
       this.bandMix = this.bandTarget = this.level.world;
       this.parallax.reset(this.worldH, this.level.world);
       this.wind.reset(opts.seed, this.level.wind);
@@ -468,7 +468,7 @@ export class World {
       }
     }
 
-    this.hazards.populate(this.field.list, this.guideGold);
+    this.hazards.populate(this.field.list, this.guideDrops);
     if (this.hazards.step(speed * worldDt, dt, speed, this.balloonY, this.worldH)) {
       this.audio.thunder();
       this.shake = Math.max(this.shake, 0.55);
@@ -537,7 +537,7 @@ export class World {
     this.shout(bandName(next), "#ffffff");
   }
 
-  private guideGold = (h: Hazard): void => this.items.steerGold(h.y, h.x, h.side);
+  private guideDrops = (h: Hazard): void => this.items.steer(h.y, h.x, h.side);
 
   private take = (it: Item): void => {
     if (it.power) {

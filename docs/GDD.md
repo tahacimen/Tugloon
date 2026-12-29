@@ -525,10 +525,12 @@ Hikaye: fırtına bulutu Gümbür bayrama çağrılmadığı için gök adaları
 yutar. Mina'nın balonu Tugi renkleri geri toplar. §7.1'deki "outline yok, sade
 vektör" yönünün yerini parlak, şekerleme renkli çizim alır.
 
-**Damlalar.** Her kapının boşluğunda bir, iki kapının arasında üç eşya durur; yolu
-gösterirler. Ortadaki bazen güç, üç kapıda bir de altın damladır. Altın, yolun
+**Damlalar.** Her kapının boşluğunda bir, iki kapının arasında üç eşya durur. Başta
+düz yolu gösterirler. Zorlaştıkça dizi yay ya da S gibi kıvrılır, kapıdaki damla da
+direğin yanına kayar: güvenli geçmek mi, damlayı almak mı? Sonsuz modda bu 4. kapıda
+başlar, 45. kapıda en zora ulaşır; hikayede her dünya biraz daha zor başlar. Ortadaki bazen güç, üç kapıda bir de altın damladır. Altın, yolun
 110–165 DB yanındadır: almak için bilerek sapmak gerekir. Şimşek ya da kuş varsa
-altın onun güvenli yanına geçer, asla tuzak olmaz. Hikayede altın 3 damla sayılır.
+damlalar onun güvenli yanına geçer, asla tuzak olmaz. Hikayede altın 3 damla sayılır.
 Her yeni dünyaya solgun girilir; 32 damla renkleri tamamlar ve +5 puan verir.
 
 **Güçler.** İlki 5. kapıda, sonra 8–12 kapıda bir. İlk beşi sabit sırayla tanıtılır.
